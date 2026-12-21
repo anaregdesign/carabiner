@@ -2,6 +2,8 @@
 
 Run Whistle, Searchlight and Flashlight on one HTTPS origin. The existing clients keep their service paths. One process opens each product through its public Go hosting API and talks to Hitch. The full configuration serves 29 RPCs. Select a subset if an application uses fewer products.
 
+**Next design** · [Namespace hosting](docs/namespace.md) removes Environment and Application routing. Each product resolves its own `<product>.<namespace>` on fresh storage. The commands and settings below describe v0.1.0.
+
 ## Try the release
 
 Use Go 1.26.11 and Docker with Linux containers. From a checkout, run the isolated example with three temporary Hitch Stores. It creates short-lived certificates and deletes the fixture on exit. The Node checks build pinned SDK sources with npm.
