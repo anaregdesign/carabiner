@@ -11,3 +11,4 @@ lake env leanchecker Host
 lake env lean -DwarningAsError=true Verify.lean
 lake env lean -DwarningAsError=true --run Trace.lean | diff -u ../internal/host/testdata/traces.txt -
 lake env lean -DwarningAsError=true --run Declarations.lean | diff -u ../internal/host/testdata/declarations.txt -
+lake env lean -DwarningAsError=true --run Handoff.lean | diff -u ../internal/host/testdata/handoff.txt -

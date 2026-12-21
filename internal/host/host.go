@@ -206,8 +206,15 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 35 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10,
 	}
+	var listenerErr error
 	if ln != nil {
-		group.Go(func() { fail(server.ServeTLS(ln, "", "")) })
+		group.Go(func() {
+			err := server.ServeTLS(ln, "", "")
+			if !errors.Is(err, http.ErrServerClosed) {
+				listenerErr = err
+			}
+			fail(err)
+		})
 	}
 	var cause error
 	select {
@@ -219,35 +226,78 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 	}
 	deadline, stop := context.WithTimeout(context.Background(), h.grace)
 	defer stop()
+	if h.pool != nil {
+		if cause != nil {
+			h.pool.Drain()
+		} else {
+			h.pool.Quiesce()
+			// Reserve part of the one shutdown budget for cancellation,
+			// final assignment release and closing the runtime.
+			end, _ := deadline.Deadline()
+			timer := time.AfterFunc(time.Until(end)-min(time.Second, h.grace/5), h.pool.Drain)
+			defer timer.Stop()
+		}
+	}
 	done := make(chan error, 1)
 	go func() {
-		if h.pool != nil {
-			h.pool.Drain()
-		}
 		for _, in := range h.instances {
 			if in.rpc != nil {
 				in.rpc.Drain()
 			}
 		}
-		cancel()
 		if ln != nil {
 			if err := server.Shutdown(deadline); err != nil {
-				done <- err
+				done <- errors.Join(cause, err)
 				return
 			}
 		}
 		group.Wait()
-		// Preserve a terminal task error even if the shutdown signal won the race.
-		done <- errors.Join(poolErr, h.close())
+		// Both exits are visible after the join, even when the shutdown
+		// signal closed admission before the listener reported its error.
+		reason := cause
+		if reason == nil {
+			reason = listenerErr
+		}
+		done <- h.finishShutdown(deadline, reason, poolErr)
 	}()
 	select {
 	case err := <-done:
-		if deadline.Err() == nil {
-			return errors.Join(cause, err)
+		if shutdownError(deadline) == nil {
+			return err
 		}
 	case <-deadline.Done():
 	}
+	cancel()
 	abort()
 	_ = server.Close()
 	return errors.Join(cause, context.DeadlineExceeded)
+}
+
+// A late timer callback must not extend the deadline.
+func shutdownError(ctx context.Context) error {
+	if end, ok := ctx.Deadline(); ok && !time.Now().Before(end) {
+		return context.DeadlineExceeded
+	}
+	return ctx.Err()
+}
+
+// Called only after HTTP shutdown and the worker join. A failed or late
+// shutdown falls back to lease expiry. Never retry an ambiguous handoff.
+func (h *host) finishShutdown(ctx context.Context, cause, poolErr error) error {
+	err := errors.Join(cause, poolErr)
+	if err == nil {
+		for _, in := range h.instances {
+			if in.handoff == nil {
+				continue
+			}
+			if shutdownError(ctx) != nil {
+				break
+			}
+			if e := in.handoff(ctx); e != nil {
+				err = fmt.Errorf("release assignments: %w", e)
+				break
+			}
+		}
+	}
+	return errors.Join(err, h.close(), shutdownError(ctx))
 }

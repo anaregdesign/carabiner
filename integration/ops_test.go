@@ -395,8 +395,10 @@ func restart(t *testing.T, h target, start func(*testing.T) target, run string) 
 	if h.shared {
 		peer := replica(t, 18021, "serve")
 		start = func(t *testing.T) target { return peer }
+		checkHandoff(t, h, peer)
+	} else {
+		h.stop()
 	}
-	h.stop()
 	if blocked != nil {
 		select {
 		case <-blocked:

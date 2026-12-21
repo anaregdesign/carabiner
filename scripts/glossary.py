@@ -13,7 +13,7 @@ def tokens(source):
 def audit(source):
     ids, terms = set(), set()
     sections = dict(re.findall(r"^### (CAR-\d+)\n(.+)$", source, re.M))
-    if set(sections) != {f"CAR-{n:02d}" for n in range(1,11)}:
+    if set(sections) != {f"CAR-{n:02d}" for n in range(1,12)}:
         raise ValueError("Missing rule")
     for row in source.splitlines():
         if not row.startswith("| G"):
@@ -26,7 +26,7 @@ def audit(source):
         for use in uses.split(", "):
             if not re.search(r"\b" + re.escape(term) + r"(?:s|es)?\b", sections[use], re.I):
                 raise ValueError(f"Missing {term} in {use}")
-    if ids != {f"G{n:02d}" for n in range(1,45) if n not in (1,24,25,31,44)}:
+    if ids != {f"G{n:02d}" for n in range(1,50) if n not in (1,24,25,31,44)}:
         raise ValueError("Missing definition")
     vocabulary = set()
     for line in review.read_text().splitlines():

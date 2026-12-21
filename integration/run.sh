@@ -9,7 +9,7 @@ kind="${1:-both}"
 [[ "$kind" = shared || "$kind" = standalone || "$kind" = both ]]
 work=$(mktemp -d "$PWD/job.XXXXXXXX")
 name="hosting-$(openssl rand -hex 8)"
-image=ghcr.io/anaregdesign/hitch-store@sha256:65f62c077d1eae477d3ce5328f49aadb23ea11a11ba3c578bfd65c86c9c212c6
+image=ghcr.io/anaregdesign/hitch-store@sha256:00ef661769210d47b54936353c865b4ced492db4cd44a25dfb2a13d5262ccb22
 cleanup() {
     local result=$?
     trap - EXIT
