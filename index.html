@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="See how Carabiner shares compute across full-text search, a document database and a job queue, how Hitch shares disk space across storage servers, and how Flint handles sign-in.">
+  <meta name="description" content="Scale compute and storage independently. Carabiner runs full-text search, a document database and a job queue. Hitch distributes data across storage servers. Flint handles sign-in.">
   <title>Carabiner · Documentation</title>
   <link rel="icon" href="./carabiner.svg">
   <link rel="stylesheet" href="./lab.css">
-  <link rel="stylesheet" href="./scale.css">
+  <link rel="stylesheet" href="./scale.css?v=9">
   <link rel="stylesheet" href="./demo.css">
   <link rel="stylesheet" href="./index-lesson.css">
   <link rel="stylesheet" href="./schema.css">
-  <link rel="stylesheet" href="./site.css">
+  <link rel="stylesheet" href="./site.css?v=9">
   <script defer src="./en.js"></script>
   <script defer src="./ja.js"></script>
   <script defer src="./es.js"></script>
@@ -28,7 +28,7 @@
   <script defer src="./learn-hitch.js"></script>
   <script defer src="./learn-tarp.js"></script>
   <script defer src="./home.js"></script>
-  <script defer src="./scale.js"></script>
+  <script defer src="./scale.js?v=9"></script>
   <script defer src="./demo.js"></script>
   <script defer src="./index-lesson.js"></script>
   <script defer src="./schema.js"></script>
@@ -36,12 +36,12 @@
   <script defer src="./wal.js"></script>
   <script defer src="./playback.js"></script>
   <script defer src="./lab.js"></script>
-  <script defer src="./projects.js"></script>
-  <script defer src="./projects-ko.js"></script>
-  <script defer src="./projects-zh.js"></script>
-  <script defer src="./projects-es.js"></script>
-  <script defer src="./illustration.js"></script>
-  <script defer src="./site.js"></script>
+  <script defer src="./projects.js?v=9"></script>
+  <script defer src="./projects-ko.js?v=9"></script>
+  <script defer src="./projects-zh.js?v=9"></script>
+  <script defer src="./projects-es.js?v=9"></script>
+  <script defer src="./illustration.js?v=9"></script>
+  <script defer src="./site.js?v=9"></script>
 </head>
 <body id="top">
   <a id="skip" href="#main">Skip to content</a>
@@ -63,7 +63,7 @@
     <noscript>
       <div class="width">
         <h1>Carabiner documentation</h1>
-        <p><a href="https://github.com/anaregdesign/carabiner">Carabiner</a> runs full-text search, a document database and a job queue in one process. The three services share CPU and memory. They use the disk capacity of one distributed Hitch cluster and keep their data in separate Keyspaces. Flint handles user sign-in. Each app decides which actions to allow.</p>
+        <p><a href="https://github.com/anaregdesign/carabiner">Carabiner</a> runs full-text search, a document database and a job queue in one process. Scale compute and storage independently. Add Carabiner replicas to handle more requests, or add Hitch Stores and redistribute data as it grows. The three services share CPU and memory on each replica. They use the disk capacity of one distributed Hitch cluster and keep their data in separate Keyspaces. Flint handles user sign-in. Each app decides which actions to allow.</p>
         <p>Enable JavaScript for translations and interactive diagrams, or explore the projects on GitHub.</p>
         <ul>
           <li><a href="https://github.com/anaregdesign/searchlight">Searchlight</a> indexes text and ranks search results.</li>

@@ -23,6 +23,8 @@ const query = new URL(location.href).searchParams.get("lang");
 const manual = query || stored("language");
 let choice = Object.hasOwn(labels,manual) ? manual : "auto";
 let paused = stored("motion")===null ? media.matches : stored("motion")==="off";
+// A link from the overview opens the lab on the chosen configuration.
+if(scaleParams.get("lab")==="overview" && scaleParams.has("compute") && scaleParams.has("storage")) paused=true;
 let current, t, stopPlayback;
 function revealTarget(scroll=false) {
   const el=document.getElementById(location.hash.slice(1));
@@ -69,10 +71,13 @@ const viewIndex = Number(new URL(location.href).searchParams.get("route"));
 let route = [0,1,2].includes(viewIndex) ? viewIndex : 0;
 
 // Keep language and in-page anchors shareable without sending searches to a server.
-function link(params={},anchor="") {
+function pageURL(params={},anchor="") {
   const search=new URLSearchParams(params);
   if(choice!=="auto") search.set("lang",choice);
-  return "./"+(search.size?"?"+search.toString().replaceAll("&","&amp;"):"")+(anchor?"#"+anchor:"");
+  return "./"+(search.size?"?"+search.toString():"")+(anchor?"#"+anchor:"");
+}
+function link(params={},anchor="") {
+  return pageURL(params,anchor).replaceAll("&","&amp;");
 }
 function projectLink(id) {
   return `<a class="project-link" href="${link({project:id})}">${badge(id)}${nameOf(id)}</a>`;
@@ -84,23 +89,59 @@ function projectCards() {
       <p>${ui.project[id][1]}</p>
     </a>`).join("")}</div>`;
 }
-// The overview shows physical sharing. Each product link opens its own contract and lessons.
-function storageMap() {
-  const [distributed,example,files]=ui.storage;
-  // One replicated shard. The three Stores each run their own Tarp engine.
-  const store=n=>`<div class="replica">
-    <svg viewBox="0 0 106 78" aria-hidden="true"><use href="#server"/></svg>
-    <strong>Store ${n}</strong>
-    <span>Tarp</span>
+// These counts illustrate the two independently sized tiers, not deployment limits.
+const tierSize={compute:selectedCount("compute",2),storage:selectedCount("storage",3)};
+function counter(key) {
+  const {min,max,name}=capacity[key], count=tierSize[key];
+  const button=(delta,label,disabled)=>`<button type="button" aria-label="${name} · ${label}"
+    data-delta="${delta}" aria-controls="${key}-nodes" ${disabled?"disabled":""}>${delta<0?"−":"+"}</button>`;
+  return `<div class="counter" data-tier="${key}" role="group" aria-label="${name}">
+    ${button(-1,ui.scaling.less,count===min)}
+    <output aria-label="${name}">${scaleCopy[current].counts[count-1]}</output>
+    ${button(1,ui.scaling.more,count===max)}
   </div>`;
+}
+function nodes(key) {
+  return Array.from({length:tierSize[key]},(_,i)=>key==="compute"?
+    `<div class="compute-node"><svg viewBox="0 0 36 29" aria-hidden="true"><use href="#rack"/></svg>Replica ${i+1}</div>`:
+    `<div class="replica">
+      <svg viewBox="0 0 106 78" aria-hidden="true"><use href="#server"/></svg>
+      <strong>Store ${i+1}</strong>
+      <span>Tarp</span>
+    </div>`).join("");
+}
+function resizeTier(button) {
+  const group=button.closest("[data-tier]"), key=group.dataset.tier;
+  const {min,max}=capacity[key], count=tierSize[key]+Number(button.dataset.delta);
+  if(count<min || count>max) return;
+  tierSize[key]=count;
+  const url=new URL(location.href);
+  for(const [id,value] of Object.entries(tierSize)) url.searchParams.set(id,value);
+  history.replaceState(null,"",url);
+  const row=$("#"+key+"-nodes");
+  row.innerHTML=nodes(key);
+  row.dataset.count=count;
+  group.querySelector("output").value=scaleCopy[current].counts[count-1];
+  group.querySelector('[data-delta="-1"]').disabled=count===min;
+  group.querySelector('[data-delta="1"]').disabled=count===max;
+  if(button.disabled) group.querySelector("button:enabled").focus({preventScroll:true});
+  $(".scale-link").href=pageURL({lab:"overview",...tierSize},"scale");
+}
+function scaleIntro() {
+  const c=ui.scaling;
+  return `<div class="growth">
+      <h2 id="scaling-title">${c.title}</h2>
+      ${[c.compute,c.storage].map(([need,action])=>`<div><span>${need}</span>${glyph("arrow")}<b>${action}</b></div>`).join("")}
+    </div>`;
+}
+function storageMap() {
+  const [distributed,,files]=ui.storage;
   return `<div class="disks">
-    <div class="layer-title">${projectLink("hitch")}<span>${distributed}</span></div>
-    <div class="cluster">
-      ${store(1)}${glyph("back")}${store(2)}${glyph("arrow")}${store(3)}
-    </div>
+    <div class="layer-title">${projectLink("hitch")}<span>${distributed}</span>${counter("storage")}</div>
+    <div id="storage-nodes" class="cluster" data-count="${tierSize.storage}">${nodes("storage")}</div>
     <div class="storage-links">
       <a href="${link({project:"tarp"})}">${glyph("tarp")}${files}</a>
-      <a href="${link({lab:"reliability"},"hitch")}">${example}${glyph("arrow")}</a>
+      <a href="${link({lab:"reliability"},"hitch")}">${ui.scaling.copies}${glyph("arrow")}</a>
     </div>
   </div>`;
 }
@@ -108,7 +149,7 @@ function systemMap() {
   const [app,auth,search,db,queue,compute]=ui.diagram;
   const component=(id,role)=>`<a href="${link({project:id})}">
     ${objectArt(id)}<strong>${nameOf(id)}</strong><small>${role}</small></a>`;
-  return `<figure class="system" aria-label="${ui.home}">
+  return `<figure class="system" aria-labelledby="scaling-title">
     <div class="clients">
       <strong>${glyph("app")}${app}</strong>
       <span class="auth-line" aria-hidden="true"></span>
@@ -116,8 +157,9 @@ function systemMap() {
     </div>
     <div class="calls" aria-hidden="true">${glyph("down")}</div>
     <div class="host">
-      <div class="layer-title">${projectLink("carabiner")}<span>${compute}</span></div>
+      <div class="layer-title">${projectLink("carabiner")}<span>${compute}</span>${counter("compute")}</div>
       <div class="services">${hosted.map((id,i)=>component(id,[search,db,queue][i])).join("")}</div>
+      <div id="compute-nodes" class="compute-row" data-count="${tierSize.compute}">${nodes("compute")}</div>
     </div>
     <div class="connections" aria-hidden="true">${glyph("down")}</div>
     ${storageMap()}
@@ -151,8 +193,9 @@ function landing() {
       <div class="kicker">${glyph("book")}${ui.docs}</div>
       <h1>${ui.headline.slice(0,-1).join("<br>")}<br><span>${ui.headline.at(-1)}</span></h1>
       <p>${ui.lead}</p>
-      <div class="actions"><a class="cta" href="#map">${ui.start}${glyph("down")}</a>
-        <a class="cta secondary" href="${link({view:"learn"})}">${ui.explore}${glyph("arrow")}</a></div>
+      ${scaleIntro()}
+      <div class="actions"><a class="cta scale-link" href="${link({lab:"overview",...tierSize},"scale")}">${ui.scaling.lab}${glyph("arrow")}</a>
+        <a class="cta secondary" href="#map">${ui.start}${glyph("down")}</a></div>
     </div>
     ${systemMap()}
   </div></section>
@@ -351,7 +394,7 @@ function render() {
 function searchEntries() {
   return [
     ...projects.map(id=>[link({project:id}),nameOf(id),ui.project[id][0],ui.project[id].join(" ")]),
-    [link({},"overview"),ui.home,"Carabiner",[ui.lead,...ui.diagram,...ui.storage].join(" ")],
+    [link({},"overview"),ui.home,"Carabiner",[ui.lead,ui.scaling.title.replace("<wbr>",""),...ui.diagram,...ui.storage].join(" ")],
     ...ui.routes.map(([title,body,steps],i)=>[link({route:i},"map"),title,ui.map,[body,...steps].join(" ")]),
     ...window.lessons.map(item=>[link({article:item.id}),item.copy[current][0],
       nameOf(layers[item.layer])+" · "+item.term,item.copy[current].join(" ")]),
@@ -420,6 +463,8 @@ document.addEventListener("focusin",event=>{
 });
 document.addEventListener("click",event=>{
   if(!event.target.closest("#menu")) menu(false);
+  const adjust=event.target.closest(".system button[data-delta]");
+  if(adjust) return resizeTier(adjust);
   const button=event.target.closest("button[data-route]");
   if(button) {
     route=Number(button.dataset.route);

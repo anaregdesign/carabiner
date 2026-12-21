@@ -69,6 +69,15 @@ function artwork() {
       <ellipse cy="-74" rx="41" ry="16" fill="#ffe797" stroke="#efad32" stroke-width="1.5"/>
       <ellipse cy="-74" rx="14" ry="6.5" fill="#e99d29" stroke="#fff7de" stroke-width="3"/>
     </g>
+    <g id="rack">
+      ${[14,0].map(y=>`<g transform="translate(1 ${y})">
+        <rect width="34" height="13" rx="3.5" fill="url(#azure)"/>
+        <rect width="34" height="10.5" rx="3" fill="url(#sky)"/>
+        <path d="M5 5.5h9" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="25" cy="5.5" r="1.6" fill="#153cb6"/>
+        <circle cx="30" cy="5.5" r="1.6" fill="#abffe1"/>
+      </g>`).join("")}
+    </g>
     <g id="server" stroke-linejoin="round">
       <path d="M4 33 53 8l49 25v19L53 77 4 52Z" fill="url(#lilac)"/>
       <path d="M4 33 53 58v19L4 52Z" fill="#8660df"/>

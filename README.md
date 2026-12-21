@@ -4,6 +4,8 @@
 
 Carabiner runs Searchlight, Flashlight and Whistle together. They share compute in one process and disk space across the Stores of a distributed Hitch cluster. Flint authenticates users. The application decides what each user can do.
 
+In the opening diagram, change the number of Carabiner replicas and Hitch Stores independently. Open the [scaling lab](https://anaregdesign.github.io/carabiner/?lab=overview&compute=2&storage=5#scale) to see how requests and stored data are distributed. The example keeps three copies per data range.
+
 The guide starts with the architecture, then covers individual projects, [technical guides](https://anaregdesign.github.io/carabiner/?view=learn) and [interactive labs](https://anaregdesign.github.io/carabiner/?view=labs). For deployment and configuration, see the [server README](https://github.com/anaregdesign/carabiner/tree/main#readme).
 
 ## Edit the guide

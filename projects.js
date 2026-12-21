@@ -4,9 +4,14 @@ const guideCopy = {
     docs:"ドキュメント", home:"概要", projects:"プロジェクト", learn:"技術解説", labs:"実験室",
     search:"検索", prompt:"プロジェクトや技術を検索", empty:"該当する項目がありません。別の言葉で検索してください。", close:"閉じる",
     headline:["アプリケーションに","必要な機能を、","ひとつの基盤で"],
-    lead:"Carabiner では、全文検索、ドキュメント DB、Job Queue が同じプロセスで CPU とメモリを共有します。ディスクは分散ストレージの Hitch を通じて共有します。利用者の認証は Flint が担います。",
+    lead:"Carabiner の各 Replica で、全文検索、ドキュメント DB、Job Queue が CPU とメモリを共有します。どの Replica も同じ Hitch クラスタのディスクを使います。利用者の認証は Flint が担います。",
     diagram:["アプリ","認証","全文検索","ドキュメント DB","Job Queue","CPU・メモリを共有","ディスクを共有"],
     storage:["分散ストレージ","3台へのデータ複製を試す","Tarp のファイル管理"],
+    scaling:{
+      title:"コンピュートとストレージを<wbr>独立して水平スケール", lab:"負荷分散と再配置を見る",
+      compute:["リクエストが増えたら","Carabiner を追加"], storage:["データが増えたら","Hitch Store を追加"],
+      less:"台数を減らす", more:"台数を増やす", copies:"同じデータを3台に保存"
+    },
     start:"仕組みを見る", explore:"技術から探す", roles:"プロジェクトと役割", map:"何を共有し、何を分ける？",
     routes:[
       ["コンピュート","3つの機能は、同じアドレスでリクエストを受け付けます。バックグラウンド処理を有効にすると、各機能が必要なときに共通の Worker Pool を使います。リクエストの同時実行数は機能ごとに管理します。",["検索索引の整理","集計結果の更新","メッセージの再配信"]],
@@ -31,9 +36,14 @@ const guideCopy = {
     docs:"Documentation", home:"Overview", projects:"Projects", learn:"Guides", labs:"Labs",
     search:"Search", prompt:"Search projects and concepts", empty:"No results. Try another term.", close:"Close",
     headline:["One platform for","the services your","application needs"],
-    lead:"Carabiner runs full-text search, a document database and a job queue in one process. They share CPU and memory in Carabiner and disk space across multiple servers through Hitch. Flint handles user sign-in.",
+    lead:"Full-text search, a document database and a job queue share CPU and memory on each Carabiner replica. All replicas share disk space across the same Hitch cluster. Flint handles sign-in.",
     diagram:["App","Sign-in","Full-text search","Document DB","Job queue","Shared CPU and memory","Shared disk space"],
     storage:["Distributed storage","Explore three replicas","How Tarp stores files"],
+    scaling:{
+      title:"Scale compute and storage independently", lab:"Explore scaling",
+      compute:["More requests","Add Carabiner replicas"], storage:["More data","Add Hitch Stores"],
+      less:"Remove one", more:"Add one", copies:"Three copies per data range"
+    },
     start:"Explore the design", explore:"Browse guides", roles:"Explore the projects", map:"What do the services share?",
     routes:[
       ["Compute","All three services accept requests at one address. When background work is enabled, each service draws on a common worker pool as needed. Each service controls its own concurrent RPCs.",["Index maintenance","Projection updates","Message retries"]],

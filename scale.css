@@ -17,8 +17,6 @@
 .scale-controls button[aria-pressed=true] { color:#071429; background:var(--tone); box-shadow:0 0 17px color-mix(in srgb,var(--tone) 20%,transparent) }
 .scale-controls button:hover { outline:1px solid var(--tone) }
 #scale-demo [role=status] { display:grid; font-size:15px; line-height:1.7; color:#dbe5ff; text-wrap:pretty }
-#scale-demo [role=status] span { grid-area:1/1 }
-#scale-demo span[aria-hidden=true] { visibility:hidden }
 #scale-demo .placement { font-size:14px; line-height:1.65; color:var(--muted); margin-top:10px; border-top:1px solid var(--line); padding-top:10px }
 #scale .prose h3 { font-size:clamp(18px,1.65vw,23px); margin:0 0 8px; line-height:1.5 }
 #scale .prose>a { display:inline-block; margin-top:24px; line-height:1.6 }

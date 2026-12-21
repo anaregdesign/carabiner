@@ -5,6 +5,11 @@ guideCopy.es = {
   lead:"Carabiner ejecuta la búsqueda de texto completo, la base de datos documental y la cola de tareas en un mismo proceso. Comparten CPU y memoria en Carabiner y el espacio en disco de varios servidores a través de Hitch. Flint autentica a los usuarios.",
   diagram:["App","Acceso","Texto completo","BD documental","Cola de tareas","CPU y memoria compartidas","Disco compartido"],
   storage:["Almacenamiento distribuido","Explorar tres réplicas","Archivos de Tarp"],
+  scaling:{
+    title:"Amplía el cómputo y el almacenamiento por separado", lab:"Ver escalado",
+    compute:["Más solicitudes","Añade réplicas de Carabiner"], storage:["Más datos","Añade Stores de Hitch"],
+    less:"Quitar una unidad", more:"Añadir una unidad", copies:"Tres copias de cada rango"
+  },
   start:"Ver el diseño", explore:"Ver guías", roles:"Explora los proyectos", map:"¿Qué comparten los servicios?",
   routes:[
     ["Cómputo","Los tres servicios reciben solicitudes en la misma dirección. Cuando se activan las tareas en segundo plano, cada servicio recurre al grupo común de workers según lo necesita. Cada servicio limita sus propias llamadas RPC simultáneas.",["Mantener índices","Actualizar proyecciones","Reintentar entregas"]],

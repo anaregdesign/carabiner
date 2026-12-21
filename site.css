@@ -57,7 +57,7 @@ h2 { font-size:clamp(24px,2.25vw,32px); line-height:1.4; margin-bottom:24px }
 p { text-wrap:pretty }
 #overview { background:radial-gradient(ellipse 43% 86% at 74% 51%,#e8f2ff 0%,#f4f8ff77 71%,transparent),linear-gradient(109deg,#f8fbff,#f1f6ff); border-bottom:1px solid #e2eaf7 }
 /* The hero is a live map. The three hosted applications share one enclosure. */
-.hero { display:grid; grid-template-columns:42% 54%; align-items:center; gap:4%; padding-block:clamp(34px,3.55vw,56px) }
+.hero { display:grid; grid-template-columns:42% 54%; align-items:center; gap:4%; padding-block:clamp(28px,2.7vw,41px) }
 .hero h1 { margin:16px 0 20px; font-size:clamp(35px,4.5vw,61px); font-weight:770; letter-spacing:-.05em; line-height:1.13; text-wrap:initial }
 .hero h1 span { color:#245dea }
 .hero:lang(ja) h1,.hero:lang(zh) h1,.hero:lang(ko) h1 { font-size:min(3.87vw,52px); line-height:1.28; letter-spacing:-.046em }
@@ -82,31 +82,56 @@ p { text-wrap:pretty }
 .calls { width:55.54% }
 .calls .glyph,.connections .glyph { height:1.92em; width:1.92em; stroke-width:1.4 }
 .connections { color:#7950ca; position:relative; height:2.1em }
-.connections:before { content:""; position:absolute; width:66.67%; top:0; left:16.67%; height:37%; border:2px solid; border-top:0; border-radius:0 0 8px 8px; box-sizing:border-box }
+.host:has([data-count="2"])+.connections { --span:47% }
+.host:has([data-count="1"])+.connections:before { display:none }
+.host:has([data-count="2"])+.connections:after { top:34%; height:28% }
+.connections:before { content:""; position:absolute; width:var(--span,63%); top:0; left:50%; transform:translateX(-50%); height:37%; border:2px solid; border-top:0; border-radius:0 0 8px 8px; box-sizing:border-box }
 .connections:after { content:""; position:absolute; top:0; height:62%; border-left:2px solid }
 .connections .glyph { align-self:end; max-width:1.42em; max-height:1.42em; stroke-width:1.85 }
 .host { border:1.5px solid #5781de; overflow:hidden; box-shadow:0 6px 24px #2e61cf12 }
 .layer-title,.shared { display:flex; align-items:center; justify-content:center; gap:.75em }
-.layer-title { background:#e1ecff; border-bottom:1px solid #c0d4fe; padding:10px 3px; color:#163e98 }
-.layer-title .project-link { color:inherit; font-weight:750; font-size:1.1em; gap:7px }
+.layer-title { background:#e1ecff; border-bottom:1px solid #c0d4fe; padding:8px 3.5%; color:#163e98; justify-content:flex-start }
+.layer-title .project-link { white-space:nowrap; color:inherit; font-weight:750; font-size:1.1em; gap:7px }
 .layer-title .badge { width:1.6em; height:1.6em; background:var(--blue); color:white; border-radius:8px }
 .layer-title .badge svg { width:1.1em; height:1.1em }
 .layer-title>span,.shared>span { border-left:1px solid #99b6ee; padding-left:.85em; font-size:.86em }
-.services { display:grid; grid-template-columns:repeat(3,1fr); padding:1em 0 1.12em }
+.services { display:grid; grid-template-columns:repeat(3,1fr); padding:.65em 0 .8em }
 .services a { display:block; padding-inline:3px }
 .services a+a { border-left:1px solid #d9e4f6 }
-.system .services .object { width:clamp(70px,6.55vw,94px); margin:auto auto .19em }
+.system .services .object { width:clamp(64px,5.5vw,78px); margin:auto auto .19em }
 .services small { margin-top:3px }
 .disks { border-color:#9775e0; overflow:hidden }
 .disks .layer-title { background:#efe9ff; color:#522aaa; border-color:#ddcefb }
 .disks .layer-title>span { border-color:#c3aff3 }
 .disks .layer-title .badge { background:#693fc2 }
-.cluster { display:grid; grid-template-columns:1fr 8% 1fr 8% 1fr; align-items:center; padding:.8em 5% .75em }
-.replica { display:grid; grid-template-columns:48% auto; grid-template-rows:auto auto; align-items:center; column-gap:.4em; text-align:left; font-size:.9em }
+.counter { display:flex; margin-left:auto; align-items:center; border:1px solid #a8c2f3; border-radius:9px; background:white; font-size:15px; font-variant-numeric:tabular-nums }
+.disks .counter { border-color:#c9b5f6 }
+.counter output { min-width:2.6em; padding-inline:3px }
+.counter button { border-radius:8px; width:34px; height:34px; font-size:22px; font-weight:550; line-height:1; color:inherit }
+.counter button:enabled:hover { background:#ebf1ff }
+.disks .counter button:enabled:hover { background:#f4eeff }
+.compute-row,.cluster { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; align-items:center }
+.compute-row { padding:0 3% .8em }
+.compute-node { display:flex; align-items:center; justify-content:center; gap:.55em; padding:.45em 0; margin-inline:4%; background:#eef5ff; color:#174399; border:1px solid #d2e3ff; border-radius:9px; font-size:.86em }
+.compute-node svg { width:1.65em }
+.cluster { padding:.65em 3%; min-height:5.98em }
+.replica { display:grid; grid-template-columns:37% auto; grid-template-rows:auto auto; justify-content:center; align-items:center; column-gap:.4em; position:relative; text-align:left; font-size:.9em }
 .replica svg { width:100%; grid-row:1/3; overflow:visible }
 .replica strong { align-self:end; white-space:nowrap }
 .replica span { align-self:start; color:#675284; font-size:.86em; margin-top:1px; font-weight:500 }
-.cluster>.glyph { color:#8355cf; width:100%; height:1.55em; stroke-width:1.65 }
+.replica+.replica:before { content:""; position:absolute; left:0; top:50%; transform:translateX(-50%); width:14%; border-top:2px dashed #a78ae1 }
+.cluster:not([data-count="3"]) .replica { display:flex; flex-direction:column; text-align:center; gap:1px }
+.cluster:not([data-count="3"]) .replica strong,.cluster:not([data-count="3"]) .replica span { align-self:center }
+.cluster:not([data-count="3"]) .replica svg { width:3em }
+.cluster:not([data-count="3"]) .replica+.replica:before { top:1.1em; width:34% }
+.growth { margin-top:22px; border-top:1px solid #d1e0f5; padding-top:19px }
+.growth h2 { font-size:clamp(18px,1.44vw,22px); margin-bottom:12px; line-height:1.45 }
+.growth:lang(ja) h2,#scale:lang(ja) h2 { word-break:keep-all }
+#scale:lang(ja) h2 { font-size:clamp(18px,4.65vw,30px) }
+.growth>div { display:grid; grid-template-columns:43% 10% 47%; align-items:center; color:#174db5; line-height:1.45; font-size:clamp(14px,1.14vw,17px) }
+.growth>div+div { color:#6739bf; margin-top:9px }
+.growth span { color:var(--text) }
+.growth .glyph { width:1.35em }
 .storage-links { display:flex; justify-content:space-evenly; gap:6px; align-items:center; background:#faf8ff; border-top:1px solid #ede6fc; padding:10px 8px; font-weight:550; font-size:clamp(12px,.97vw,14px); letter-spacing:0 }
 .storage-links a,.replication-link { display:flex; gap:6px; align-items:center; color:#543494 }
 .storage-links a:first-child { color:#594772 }
@@ -356,7 +381,11 @@ html:has(dialog[open]) { overflow:hidden }
   .system small { font-size:11.5px }
   .system a .object { width:3em }
   .storage-links { font-size:11.5px }
-  .cluster { padding-inline:3% }
+  .layer-title { gap:8px; padding:6px 10px }
+  .counter { font-size:13px }
+  .counter button { width:32px; height:32px }
+  .growth h2 { font-size:17px }
+  .growth>div { font-size:13px }
   .flowchart { padding:24px 4% }
   .steps { gap:2% }
 }
@@ -365,8 +394,13 @@ html:has(dialog[open]) { overflow:hidden }
   .lead { width:100%; display:contents }
   .lead .kicker { display:none }
   .hero h1,.hero:lang(ja) h1,.hero:lang(zh) h1,.hero:lang(ko) h1,.hero:lang(es) h1 { width:100%; font-size:clamp(27px,7.65vw,44px); text-align:center; line-height:1.21; margin:0 }
-  .system { width:min(100%,560px); order:1; font-size:clamp(13px,3.48vw,17px) }
+  .system { width:min(100%,560px); font-size:clamp(13px,3.48vw,17px) }
   .lead p { order:2; max-width:560px }
+  .growth { width:100%; max-width:560px; padding:0; border:0; margin:0; order:1 }
+  .growth h2 { font-size:clamp(16px,4.25vw,20px) }
+  .growth:lang(ja) h2 { font-size:clamp(16px,3.92vw,20px) }
+  .growth>div { font-size:clamp(13px,3.45vw,16px) }
+  .growth>div:lang(ja) { grid-template-columns:46% 9% 45% }
   .actions { order:3; margin:0; justify-content:center }
   .services { padding:12px 0 }
   .system .services .object { width:clamp(57px,15vw,80px) }
@@ -375,7 +409,7 @@ html:has(dialog[open]) { overflow:hidden }
   .clients { padding-inline:6% }
   .calls { width:49.84% }
   .layer-title .project-link { gap:5px }
-  .layer-title { padding:8px 0 }
+  .layer-title { padding:6px 10px }
   .system a .object { width:2.8em }
   .clients>a { column-gap:.36em }
 
@@ -394,20 +428,34 @@ html:has(dialog[open]) { overflow:hidden }
   .step .badge { width:28px; height:28px; border-radius:7px }
   .step .glyph { width:17px; height:17px }
 }
+@media (max-width:580px) {
+  .layer-title { display:grid; grid-template-columns:1fr auto; gap:1px 4px; padding:5px 12px; text-align:left }
+  .layer-title .counter { grid-column:2; grid-row:1/3 }
+  .system .layer-title>span { padding-left:31px; border:none; font-weight:500 }
+  .system .layer-title>span { font-size:12px }
+}
 @media (max-width:480px) {
   .hero { gap:16px }
+  .growth { margin-top:4px }
   .hero:lang(zh-Hant) h1 { font-size:7.3vw }
   .replica { display:flex; flex-direction:column; text-align:center; gap:1px; font-size:13px }
   .replica strong,.replica span { align-self:center; line-height:1.26 }
   .replica svg { width:50px; margin-bottom:3px }
   .storage-links { padding:7px 4px; font-size:11px; line-height:1.4 }
   .storage-links a { gap:3px; text-wrap:balance }
-  .cluster { padding:8px 4%; grid-template-columns:1fr 12% 1fr 12% 1fr }
-  .cluster>.glyph { margin-bottom:28px }
+  .replica+.replica:before { top:18px; width:34% }
+  .cluster { padding:8px 2%; min-height:97px }
+  .cluster[data-count="5"] .replica+.replica:before { width:22% }
+  .cluster[data-count="5"] .replica strong { font-size:11px }
+  .cluster[data-count="5"] .replica svg { width:2.65em }
+  .compute-node { font-size:clamp(11px,3vw,13px); gap:4px; margin-inline:2px }
+  .compute-node svg { width:1.35em }
+  .services { padding:9px 0 }
+  .compute-row { padding-inline:1.5% }
+  .counter button { width:36px; height:36px }
   .system small { font-size:11.5px }
   .services strong { font-size:clamp(12px,3.6vw,16px) }
   .system a .object { width:2.55em }
-  .system .layer-title>span { font-size:12px }
   .services small { font-size:clamp(10px,2.85vw,12px) }
   .flowchart { padding:15px 4% }
   .shared .project-link { font-size:13px }
@@ -416,9 +464,9 @@ html:has(dialog[open]) { overflow:hidden }
   .calls { width:45.28% }
 }
 @media (max-width:360px) {
-  .layer-title { gap:5px }
+  .layer-title { padding-inline:8px }
   .layer-title .project-link { font-size:13px }
-  .system .layer-title>span { font-size:11px; padding-left:6px }
+  .system .layer-title>span { font-size:11px; padding-left:31px }
   .system small { font-size:10px }
   .storage-links { font-size:10.5px }
   .services a { padding-inline:0 }
