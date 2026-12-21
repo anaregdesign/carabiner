@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/anaregdesign/camp/workerpool"
 )
 
 type stub struct {
@@ -32,7 +34,7 @@ func (s *stub) Drain()                     { s.drained.Store(true) }
 func (s *stub) Ready(context.Context) bool { return !s.drained.Load() }
 func (s *stub) Close() error               { s.closed(); return nil }
 func fake(prefix string, close func()) plan {
-	return plan{"a", "test", func(context.Context) (instance, error) {
+	return plan{"test", func(context.Context) (instance, error) {
 		s := &stub{prefix: prefix, closed: close}
 		return instance{resource: s, rpc: s, check: s.Ready}, nil
 	}}
@@ -46,7 +48,7 @@ func TestRollback(t *testing.T) {
 			plans = append(plans, fake("/s/", func() { order = append(order, 3) }))
 			want = []int{3, 2, 1}
 		} else {
-			plans = append(plans, plan{"a", "bad", func(context.Context) (instance, error) { return instance{}, errors.New("failed open") }})
+			plans = append(plans, plan{"bad", func(context.Context) (instance, error) { return instance{}, errors.New("failed open") }})
 		}
 		if _, err := open(t.Context(), config{plans: plans}); err == nil || !slices.Equal(order, want) {
 			t.Fatal(duplicate, err, order)
@@ -81,7 +83,7 @@ func TestLeanTraces(t *testing.T) {
 		}
 		key := fmt.Sprint(live, healthy, timely, verified, registered, failed)
 		seen[key] = true
-		c := config{timeout: time.Second, routes: map[string]string{"spiffe://fixture/client": "a"}, plans: []plan{fake("/s/", func() {})}}
+		c := config{timeout: time.Second, plans: []plan{fake("/s/", func() {})}}
 		h, e := open(t.Context(), c)
 		if e != nil {
 			t.Fatal(e)
@@ -103,7 +105,7 @@ func TestLeanTraces(t *testing.T) {
 		cancel()
 		id := "/client"
 		if !registered {
-			id = "/other"
+			delete(h.handlers, "/s/")
 		}
 		if (request(h, id, verified) == 202) != routed {
 			t.Fatal("route", rows.Text())
@@ -117,7 +119,7 @@ func TestLeanTraces(t *testing.T) {
 	}
 }
 func TestSupervision(t *testing.T) {
-	for _, tc := range []string{"signal", "error", "nil", "deadline"} {
+	for _, tc := range []string{"signal", "error", "deadline"} {
 		t.Run(tc, func(t *testing.T) {
 			ctx, stop := context.WithCancel(t.Context())
 			defer stop()
@@ -132,28 +134,31 @@ func TestSupervision(t *testing.T) {
 				}
 				close(closed)
 			})
-			h, e := open(ctx, config{plans: []plan{p}, grace: time.Second})
+			mk := p.open
+			p.open = func(ctx context.Context) (instance, error) {
+				in, err := mk(ctx)
+				in.register = func(pool *workerpool.Pool) error {
+					return pool.Register(workerpool.Task{ID: "job", Step: func(ctx context.Context) workerpool.Result {
+						defer close(joined)
+						if tc == "error" {
+							return workerpool.Result{Err: errors.New("failure")}
+						}
+						stop()
+						<-ctx.Done()
+						if tc == "deadline" {
+							<-release
+						}
+						return workerpool.Result{}
+					}})
+				}
+				return in, err
+			}
+			h, e := open(ctx, config{plans: []plan{p}, grace: time.Second, limits: workerpool.DefaultLimits()})
 			if e != nil {
 				t.Fatal(e)
 			}
 			if tc == "deadline" {
 				h.grace = 50 * time.Millisecond
-			}
-			h.instances[0].run = func(ctx context.Context) error {
-				defer close(joined)
-				switch tc {
-				case "error":
-					return errors.New("failure")
-				case "nil":
-					return nil
-				default:
-					stop()
-					<-ctx.Done()
-					if tc == "deadline" {
-						<-release
-					}
-					return ctx.Err()
-				}
 			}
 			err := h.run(ctx, nil)
 			if (err == nil) != (tc == "signal") || errors.Is(err, context.DeadlineExceeded) != (tc == "deadline") || h.running.Load() {
@@ -217,8 +222,8 @@ func TestInput(t *testing.T) {
 			t.Fatal(addr)
 		}
 	}
-	for k, v := range map[string]string{"CARABINER_PRODUCTS": "flashlight,flashlight", "CARABINER_WORKERS": "", "CARABINER_LISTEN_ADDR": "", "CARABINER_MODE": "other", "CARABINER_ENVIRONMENT": "", "CARABINER_APPLICATIONS": "", "CARABINER_SHUTDOWN_TIMEOUT": "0s", "CARABINER_PROBE_TIMEOUT": "-1s", "CARABINER_KEYSPACE_MODE": "unused", "FLASHLIGHT_LISTEN_ADDR": ""} {
-		m := map[string]string{"CARABINER_ENVIRONMENT": "dev", "CARABINER_APPLICATIONS": "shop", "CARABINER_PRODUCTS": "flashlight", "CARABINER_MODE": "worker", "CARABINER_WORKERS": "flashlight", "FLASHLIGHT_HITCH_KEYSPACE": "dev.shop.flashlight.data", "FLASHLIGHT_HITCH_SEEDS": "1=https://h:8443,2=https://b:8443,3=https://d:8443", "FLASHLIGHT_HITCH_MODE": "direct", "FLASHLIGHT_HITCH_CERT_FILE": "cert", "FLASHLIGHT_HITCH_KEY_FILE": "key", "FLASHLIGHT_HITCH_CA_FILE": "ca", "FLASHLIGHT_PROJECTION_CONSUMER": "c", "FLASHLIGHT_PROJECTION_PARTITION": "0"}
+	for k, v := range map[string]string{"CARABINER_PRODUCTS": "flashlight,flashlight", "CARABINER_WORKERS": "", "CARABINER_LISTEN_ADDR": "", "CARABINER_MODE": "other", "CARABINER_POOL_STREAMS": "0", "CARABINER_POOL_BYTES": "-1", "CARABINER_SHUTDOWN_TIMEOUT": "0s", "CARABINER_PROBE_TIMEOUT": "-1s", "CARABINER_POOL_WORKERS": "bogus", "FLASHLIGHT_LISTEN_ADDR": ""} {
+		m := map[string]string{"CARABINER_PRODUCTS": "flashlight", "CARABINER_MODE": "worker", "CARABINER_WORKERS": "flashlight", "FLASHLIGHT_NAMESPACES": `["flint"]`, "FLASHLIGHT_HITCH_SEEDS": "1=https://h:8443,2=https://b:8443,3=https://d:8443", "FLASHLIGHT_HITCH_MODE": "direct", "FLASHLIGHT_HITCH_CERT_FILE": "cert", "FLASHLIGHT_HITCH_KEY_FILE": "key", "FLASHLIGHT_HITCH_CA_FILE": "ca", "FLASHLIGHT_PROJECTION_CONSUMER": "c", "FLASHLIGHT_PROJECTION_PARTITION": "0"}
 		env := func(key string) (string, bool) { v, ok := m[key]; return v, ok }
 		c, e := load(env)
 		if e != nil || len(c.plans) != 1 || c.tls != nil || c.timeout != 2*time.Second || c.grace != 10*time.Second {
@@ -228,5 +233,80 @@ func TestInput(t *testing.T) {
 		if _, e := load(env); e == nil {
 			t.Errorf("accepted %s", k)
 		}
+	}
+}
+
+func TestDeclarations(t *testing.T) {
+	b, err := os.ReadFile("testdata/declarations.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 360 {
+		t.Fatal(len(lines))
+	}
+	for _, row := range lines {
+		var prod, ns, owner string
+		var dup, ok bool
+		if _, err := fmt.Sscan(row, &prod, &ns, &owner, &dup, &ok); err != nil {
+			t.Fatal(err)
+		}
+		if ns == "empty!" {
+			ns = ""
+		}
+		key := prod + "." + ns
+		owners := map[string]string{}
+		if owner != "-" {
+			owners[key] = owner
+		}
+		keys := []string{key}
+		if dup {
+			keys = append(keys, key)
+		}
+		if (declare(owners, prod, keys) == nil) != ok {
+			t.Fatal(row)
+		}
+	}
+}
+func TestPoolOwnershipAndReadiness(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var pool *workerpool.Pool
+	worker := func(id string) plan {
+		s := fake("/"+id+"/", func() {})
+		mk := s.open
+		s.open = func(ctx context.Context) (instance, error) {
+			in, err := mk(ctx)
+			in.register = func(p *workerpool.Pool) error {
+				if pool != nil && pool != p {
+					t.Fatal("separate pools")
+				}
+				pool = p
+				return p.Register(workerpool.Task{ID: id, Step: func(context.Context) workerpool.Result { return workerpool.Result{} }})
+			}
+			return in, err
+		}
+		return s
+	}
+	h, e := open(ctx, config{plans: []plan{worker("one"), worker("two")}, limits: workerpool.DefaultLimits(), timeout: time.Second})
+	if e != nil {
+		t.Fatal(e)
+	}
+	done := make(chan error, 1)
+	go func() { done <- pool.Run(ctx) }()
+	<-pool.Started()
+	h.running.Store(true)
+	if !h.ready(ctx) || pool.Stats().Registered != 2 {
+		t.Fatal("missing registrations")
+	}
+	h.instances[1].check = func(context.Context) bool { pool.Drain(); return true }
+	if h.ready(ctx) {
+		t.Fatal("draining pool still ready")
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := h.close(); err != nil {
+		t.Fatal(err)
 	}
 }

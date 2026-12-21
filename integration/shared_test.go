@@ -44,9 +44,6 @@ func replica(t *testing.T, port int, mode string) target {
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
 
 	m := settings()
-	m["CARABINER_APPLICATIONS"] = "fixture"
-	m["CARABINER_ENVIRONMENT"] = "test"
-	m["CARABINER_KEYSPACE_MODE"] = "existing"
 	m["CARABINER_MODE"] = mode
 	return startWith(t, m, addr)
 }

@@ -1,14 +1,12 @@
 # Namespace hosting
 
-[Issue #3](https://github.com/anaregdesign/carabiner/issues/3) · Target for a fresh installation · [Shared decisions](https://github.com/anaregdesign/camp/issues/1) · [Naming examples](https://github.com/anaregdesign/camp/blob/937d008a51b0f63c72fc5014b4fa1bbfb50dc9b0/docs/specification.md#ns-02--same-naming-tests-in-each-repository)
+[Issue #3](https://github.com/anaregdesign/carabiner/issues/3) · Fresh installation · [Shared decisions](https://github.com/anaregdesign/camp/issues/1) · [Naming examples](https://github.com/anaregdesign/camp/blob/v0.1.1/docs/specification.md#ns-02--same-naming-tests-in-each-repository)
 
 When a caller selects `flint`, Carabiner dispatches the RPC to the registered product. That product resolves the same destination it would use standalone. The caller determines how to divide its data. Two callers selecting the same product and Namespace on one Hitch cluster share that storage.
 
-The [v0.1.0 contract](contract.md) at [162e7a4](https://github.com/anaregdesign/carabiner/tree/162e7a4e5353ddaf58213ab6a03d9b3354090f8d) describes the prototype. The rules below replace its application selection, compatibility and storage rules for the next design. There is no existing data to support.
-
 ## Glossary
 
-Use the [host glossary](contract.md#glossary) for shared terms such as product, worker, identity, grant and replica. G01, G24, G25, G31 and G44 describe the prototype only. Product contracts define their own resource types.
+Use the [host glossary](contract.md#glossary) for shared terms such as product, worker, identity, grant and replica. Product contracts define their own resource types.
 
 | ID | Term | Meaning | Used in |
 | --- | --- | --- | --- |
@@ -22,14 +20,12 @@ Use the [host glossary](contract.md#glossary) for shared terms such as product, 
 
 The RPC path selects the product. The product validates the explicit Namespace. Every request for a scoped resource must identify it unambiguously. Credentials authenticate the caller. A verified URI, request header or deployment name cannot override the selection. Preserve mutual TLS, service grants, product trust roots, probe permissions and admission controls. End-user authorization belongs to the calling service. Deploy the endpoint behind that check. Do not add per-Namespace user roles, certificates or access lists.
 
-Remove Environment and Application as routing and configuration dimensions. Delete `CARABINER_ENVIRONMENT`, `CARABINER_APPLICATIONS`, `APP_<name>_*` expansion, the URI dispatch table, application-specific runtime duplication and compatibility-only handlers. Unrelated listener and role settings remain host responsibilities.
-
 - **Accept** · One verified service with the requisite grants calls `flint` and `preview`. Each operation observes only the selected data.
 - **Reject** · A missing or unknown Namespace, an unauthorized service or an attempt to substitute a raw Keyspace cannot reach product data. An unknown procedure still returns 404.
 
 ## CAR-NS-02 · Validate ownership
 
-Each product derives `<product>.<namespace>` through the same public interface as its standalone command. Carabiner checks declarations together before opening any storage. Delete `CARABINER_KEYSPACE_MODE` and both code paths for `scoped` and `existing`. No host-generated prefix, physical override or second resolver.
+Each product derives `<product>.<namespace>` through the same public interface as its standalone command. Carabiner checks declarations together before opening any storage. No host-generated prefix, physical override or second resolver.
 
 | Product | Namespace | Declared Keyspace | Maximum Namespace bytes |
 | --- | --- | --- | --- |
@@ -58,4 +54,4 @@ Start with empty storage. Each product completes initialization and verifies its
 
 ## Verification boundary
 
-The [current loader](../internal/host/config.go) and [Host.separate](../formal/Host.lean) still use the prototype's four fields. The [release evidence](verification.md) does not verify these rules. Replace that model and its traces when implementing. Compare valid and invalid declarations standalone and hosted. Exercise the two-replica cases above against Hitch. The public declaration type, new configuration syntax and scheduling budgets remain open.
+The [loader](../internal/host/config.go) checks the declared destinations. [Host](../formal/Host.lean) models syntax, bytes, injectivity, conflicts and reuse. The [verification record](verification.md) separates these claims from executable comparisons, integration checks and deployment assumptions. See [role settings](../README.md#configure-the-role) for the pool limits.

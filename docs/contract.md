@@ -1,17 +1,16 @@
 # Carabiner service contract
 
-[Issue 1](https://github.com/anaregdesign/carabiner/issues/1) defines the first release. For the next design use the [Namespace contract](namespace.md). The rules on application routing and Keyspace mode below describe the first release only. The glossary and ten rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
+[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). The glossary and ten rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
 
 ## Glossary
 
 | ID | Term | Meaning | Used in |
 | --- | --- | --- | --- |
-| G01 | application | A named set of isolated product instances and authorized callers. | CAR-01, CAR-10 |
 | G02 | product | Whistle for messages, Searchlight for search or Flashlight for documents. | CAR-01, CAR-02 |
 | G03 | replica | A running copy with the same configuration and shared durable state. | CAR-10 |
 | G04 | runtime | A product instance opened by the host. | CAR-04, CAR-08 |
 | G05 | worker | A supervised, cancellable task that processes durable work. | CAR-09 |
-| G06 | Keyspace | A named Hitch storage namespace. | CAR-03, CAR-10 |
+| G06 | Keyspace | One Hitch storage name derived by a product. | CAR-03, CAR-10 |
 | G07 | grant | An exact identity permission for a resource and operation. | CAR-05 |
 | G08 | identity | One valid URI subject alternative name on a verified client certificate. | CAR-05 |
 | G09 | probe | An authorized liveness or readiness request. | CAR-07 |
@@ -25,18 +24,15 @@
 | G17 | scrape | A request for one product's Prometheus metrics. | CAR-05 |
 | G18 | event | A notification to check durable work. | CAR-09 |
 | G19 | role | Selection of serving, worker execution or both. | CAR-09 |
-| G20 | index | A Searchlight registration with its own name, grants and storage. | CAR-10 |
+| G20 | index | A Searchlight registration with a local name in a Namespace. | CAR-10 |
 | G21 | host | The process that opens runtimes and owns their lifetime. | CAR-02 |
 | G22 | pool | The bounded capacity shared by one class of calls. | CAR-06 |
 | G23 | discovery | Finding reachable replicas outside the process. | CAR-10 |
-| G24 | environment | Deployment scope that owns a set of applications. | CAR-03 |
-| G25 | resource | Local name within an application and product. | CAR-03 |
 | G26 | trust roots | The certificate authorities accepted by one product or the probe policy. | CAR-05 |
 | G27 | stream | Responses to one Flashlight WatchChanges request. | CAR-01 |
 | G28 | unary | One request with one response. | CAR-06 |
 | G29 | manifest | Durable product configuration checked on opening storage. | CAR-04 |
 | G30 | metrics | Product counters and measurements exposed to an authorized client. | CAR-07 |
-| G31 | Keyspace mode | Choice of scoped names or explicit reuse of existing names. | CAR-03 |
 | G32 | liveness | An authorized response showing that the listener can answer. | CAR-07 |
 | G33 | startup | Time from loading configuration to the first admission. | CAR-04 |
 | G34 | shutdown | Time from drain until exit or the shutdown deadline. | CAR-08 |
@@ -49,18 +45,17 @@
 | G41 | Carabiner | Executable that hosts products and workers. | CAR-02 |
 | G42 | serve | Role that accepts product requests without running workers. | CAR-09 |
 | G43 | all | Role that combines serving and selected workers. | CAR-09 |
-| G44 | cross-application isolation | Distinct identities and storage for each application. | CAR-10 |
 
 ## Rules
 
 ### CAR-01
-The application and exact RPC prefix select one product for dispatch. Reject duplicate handler registrations. Unknown procedures return 404. Denial before dispatch invokes no product. Keep the original 16 Whistle, 5 Searchlight and 8 Flashlight procedures including the document stream.
+The exact RPC prefix select one product for dispatch. Reject duplicate handler registrations. Unknown procedures return 404. Denial before dispatch invokes no product. Keep the original 16 Whistle, 5 Searchlight and 8 Flashlight procedures including the document stream.
 
 ### CAR-02
-The Carabiner host uses public product configuration, handlers and checks. No proxy, private imports or additional storage transaction. Preserve the existing client APIs.
+The Carabiner host uses public product configuration, handlers and checks. No proxy, private imports or additional storage transaction. Use matching client APIs.
 
 ### CAR-03
-Reject empty settings, conflicting listener settings and duplicate Keyspace names before opening storage. A named Keyspace has four components in order, environment, application, product and resource. Dots separate components. Each starts with a lowercase letter followed by lowercase letters, digits or hyphens. Limit the full name to 64 bytes. The existing Keyspace mode requires explicit single application configuration.
+Reject empty settings, conflicting listener settings and invalid Keyspace declarations before opening storage. Each product reports the product name, a dot and one Namespace as its Keyspace. A Namespace starts with a lowercase ASCII letter followed by lowercase letters, digits or hyphens. Limit the full name to 64 bytes. Reject duplicate entries in one declaration and conflicting owners. Serving and background work may share a declaration for the same product.
 
 ### CAR-04
 During startup open every configured runtime before binding the listener. Start only selected workers. Release acquired resources in reverse order on partial failure. A Whistle manifest can survive a failed start.
@@ -78,7 +73,7 @@ GET and HEAD probe responses have no body and disable caching. The liveness prob
 Drain on shutdown or worker exit. Cancel and join workers. At the deadline force connections closed and fail the process. A runtime must outlive all users of its borrowed clients. Unexpected worker completion also fails the process. Never replay an uncertain write automatically.
 
 ### CAR-09
-In the serve role run RPCs and check local storage. In the worker role run selected tasks without a listener. In the all role do both and supervise Whistle delivery when enabled. Products handle event reception, duplicates, recovery, bounded retries, assignment and time based work. Initialization and administration remain separate.
+In the serve role run RPCs and check local storage. In the worker role run selected tasks without a listener. In the all role do both and supervise Whistle delivery when enabled. Products handle event reception, duplicates, recovery, bounded retries, assignment and time based work. The host owns one shared worker pool when background work is enabled. Initialization and administration remain separate.
 
 ### CAR-10
-Require cross-application isolation. Every replica opens the same application definitions with distinct credentials per isolation boundary. Identical index names in different applications must map to separate storage. A client URI selects at most one application. A Keyspace name grants no permission. External discovery and load balancing can replace a replica without moving stored data. Do not require sticky routing.
+Every replica opens the same product definitions. A client selects a Namespace explicitly. The client URI authenticates the caller. A Keyspace name grants no permission. Identical index names in different Namespaces must map to separate storage. External discovery and load balancing can replace a replica without moving stored data. Do not require sticky routing.

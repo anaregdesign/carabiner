@@ -1,3 +1,5 @@
+import Std
+
 namespace Host
 
 inductive Phase where
@@ -74,21 +76,130 @@ theorem afterDrain (p : Phase) (v : Bool) (xs : List Nat) (h : stopped p) :
 theorem success : ready (step .opening .start) true true true = true ∧
     count .running true [1] true 0 1 = 1 := by decide
 
--- The namespace comes from the verified route. A request cannot supply it.
-structure Resource where
-  environment : String
-  app : String
-  product : String
-  name : String
+-- CAR-NS-01/02. Products declare a fixed name and an explicit Namespace.
+-- Certificates authenticate calls but never enter the declaration.
+structure Scope where
+  product : List Char
+  namespaceName : List Char
   deriving DecidableEq
 
-def namespaceOf (env app product name : String) : Resource :=
-  ⟨env, app, product, name⟩
+def lower := "abcdefghijklmnopqrstuvwxyz".toList
+def alphabet := lower ++ "0123456789-".toList
+def products := ["flashlight".toList, "searchlight".toList, "whistle".toList]
 
-theorem separate (e a b p i : String) (h : a ≠ b) :
-    namespaceOf e a p i ≠ namespaceOf e b p i := by
-  intro eq
-  exact h (congrArg Resource.app eq)
+def slug : List Char → Bool
+  | [] => false
+  | c :: cs => lower.contains c && cs.all alphabet.contains
+
+def component (s : List Char) : Prop :=
+  ∃ c cs, s = c :: cs ∧ c ∈ lower ∧ ∀ d ∈ cs, d ∈ alphabet
+
+theorem slug_exact (s : List Char) : slug s = true ↔ component s := by
+  cases s <;> simp [slug, component, List.all_eq_true, and_assoc]
+
+def raw (s : Scope) : List Char :=
+  s.product ++ ('.' :: s.namespaceName)
+
+def width (s : Scope) : Nat :=
+  s.product.length + s.namespaceName.length + 1
+
+def legal (s : Scope) : Prop :=
+  component s.product ∧
+  component s.namespaceName ∧ s.product ∈ products ∧ width s ≤ 64
+
+def encode (s : Scope) : Option String :=
+  if slug s.product && slug s.namespaceName &&
+     products.contains s.product && decide ((raw s).length ≤ 64)
+  then some (String.ofList (raw s))
+  else none
+
+theorem raw_length (s : Scope) : (raw s).length = width s := by
+  simp [raw, width]
+  omega
+
+theorem encode_exact (s : Scope) (k : String) :
+    encode s = some k ↔ legal s ∧ String.ofList (raw s) = k := by
+  simp [encode, legal, raw_length, slug_exact, and_assoc]
+
+theorem component_chars {s : List Char} (h : component s) (c : Char) (hc : c ∈ s) :
+    c ∈ alphabet := by
+  obtain ⟨a, t, rfl, ha, ht⟩ := h
+  rcases List.mem_cons.mp hc with rfl | hmem
+  · exact List.mem_append.mpr (Or.inl ha)
+  · exact ht c hmem
+
+theorem dot_free {s : List Char} (h : component s) : '.' ∉ s := by
+  intro hd
+  exact (by decide : '.' ∉ alphabet) (component_chars h '.' hd)
+
+/-- Read up to one separator. Only the left inverse on legal inputs is used. -/
+def cut : List Char → List Char × List Char
+  | [] => ([], [])
+  | c :: cs =>
+    if c = '.' then ([], cs) else (c :: (cut cs).1, (cut cs).2)
+
+theorem cut_append (x y : List Char) (h : '.' ∉ x) :
+    cut (x ++ ('.' :: y)) = (x, y) := by
+  induction x with
+  | nil => simp [cut]
+  | cons c cs ih =>
+    simp only [List.mem_cons, not_or] at h
+    simp [cut, Ne.symm h.1, ih h.2]
+
+def unpack (k : String) : Scope :=
+  let (prod, ns) := cut k.toList
+  ⟨prod, ns⟩
+
+theorem left_inverse {s : Scope} {k : String} (h : encode s = some k) : unpack k = s := by
+  obtain ⟨⟨hp, _⟩, rfl⟩ := (encode_exact s k).mp h
+  simp only [unpack, String.toList_ofList, raw, cut_append _ _ (dot_free hp)]
+
+theorem no_collision {s t : Scope} {k : String}
+    (hs : encode s = some k) (ht : encode t = some k) : s = t :=
+  (left_inverse hs).symm.trans (left_inverse ht)
+
+theorem component_bytes {s : List Char} (h : component s) :
+    (String.ofList s).utf8ByteSize = s.length := by
+  have ascii : alphabet.all (fun c => decide (c.utf8Size = 1)) = true := by decide
+  have all : ∀ c ∈ s, c.utf8Size = 1 :=
+    fun c hc => of_decide_eq_true (List.all_eq_true.mp ascii c (component_chars h c hc))
+  clear h
+  induction s with
+  | nil => simp
+  | cons c cs ih =>
+    simp only [String.ofList_cons, String.utf8ByteSize_append, String.utf8ByteSize_singleton,
+      all c (by simp), ih (fun d hd => all d (by simp [hd])), List.length_cons, Nat.add_comm]
+
+theorem exact_bytes {s : Scope} {k : String} (h : encode s = some k) :
+    k.utf8ByteSize = width s ∧ k.utf8ByteSize ≤ 64 := by
+  obtain ⟨⟨hp, hn, _, limit⟩, rfl⟩ := (encode_exact s k).mp h
+  have dot : '.'.utf8Size = 1 := by decide
+  simp only [raw, String.ofList_append, String.ofList_cons, String.utf8ByteSize_append,
+    String.utf8ByteSize_singleton, dot, component_bytes hp, component_bytes hn]
+  unfold width at *
+  omega
+
+
+theorem separate {a b : Scope} (distinct : a.namespaceName ≠ b.namespaceName)
+    {k : String} (ha : encode a = some k) (hb : encode b = some k) : False :=
+  distinct (congrArg Scope.namespaceName (no_collision ha hb))
+
+def canDeclare (owned : Option String) (product : String) (duplicate : Bool) : Bool :=
+  !duplicate && (owned.isNone || owned == some product)
+
+theorem conflict (a b : String) (h : a ≠ b) (d : Bool) :
+    canDeclare (some a) b d = false := by simp [canDeclare, h]
+
+theorem share (p : String) : canDeclare (some p) p false = true := by simp [canDeclare]
+
+theorem duplicate (owner : Option String) (p : String) :
+    canDeclare owner p true = false := by simp [canDeclare]
+
+def poolReady (enabled startedBefore startedAfter : Bool) : Bool :=
+  !enabled || (startedBefore && startedAfter)
+
+theorem staleActivation (early : Bool) : poolReady true early false = false := by
+  simp [poolReady]
 
 theorem noOvercommit (p : Phase) (v : Bool) (xs : List Nat) (g : Bool) (c : Nat) :
     accepts p v xs g c c = false := by simp [accepts]
