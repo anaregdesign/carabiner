@@ -1,6 +1,6 @@
 # Carabiner service contract
 
-[Issue 1](https://github.com/anaregdesign/carabiner/issues/1) defines the first release. The glossary and ten rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
+[Issue 1](https://github.com/anaregdesign/carabiner/issues/1) defines the first release. For the next design use the [Namespace contract](namespace.md). The rules on application routing and Keyspace mode below describe the first release only. The glossary and ten rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
 
 ## Glossary
 
