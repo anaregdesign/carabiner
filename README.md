@@ -35,7 +35,7 @@ Provision each index with the Searchlight initialization command before starting
 | `CARABINER_TLS_PROBE_CA_FILE`, `CARABINER_TLS_PROBE_CLIENT_URIS` | Required probe trust bundle and JSON array of exact client URIs when serving. |
 | `CARABINER_PROBE_TIMEOUT`, `CARABINER_SHUTDOWN_TIMEOUT` | Positive Go durations. Defaults are `2s` shared across readiness checks and `10s` for graceful shutdown. |
 
-The host creates one [Camp worker pool](https://github.com/anaregdesign/camp/tree/v0.1.1/workerpool) when background work is enabled. Each product registers tasks on that pool. Set positive integer limits per process. Defaults are `CARABINER_POOL_WORKERS=8`, `CARABINER_POOL_STREAMS=4`, `CARABINER_POOL_CONTROLS=4`, `CARABINER_POOL_QUEUE=1024`, `CARABINER_POOL_REGISTRATIONS=65536` and `CARABINER_POOL_BYTES=268435456`. The byte limit accounts for declared task costs. Provision memory for clients and RPCs separately.
+The host creates one [Camp worker pool](https://github.com/anaregdesign/camp/tree/v0.2.0/workerpool) when background work is enabled. Each product registers tasks on that pool. Set positive integer limits per process. Defaults are `CARABINER_POOL_WORKERS=8`, `CARABINER_POOL_STREAMS=4`, `CARABINER_POOL_CONTROLS=4`, `CARABINER_POOL_QUEUE=1024`, `CARABINER_POOL_REGISTRATIONS=65536` and `CARABINER_POOL_BYTES=268435456`. The byte limit accounts for declared task costs. Provision memory for clients and RPCs separately.
 
 When using worker mode omit all listener and probe TLS settings. Do not set standalone product listener addresses or serving certificates. Product parsers validate their own remaining settings.
 
