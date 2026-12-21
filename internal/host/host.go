@@ -206,8 +206,15 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 35 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10,
 	}
+	var listenerErr error
 	if ln != nil {
-		group.Go(func() { fail(server.ServeTLS(ln, "", "")) })
+		group.Go(func() {
+			err := server.ServeTLS(ln, "", "")
+			if !errors.Is(err, http.ErrServerClosed) {
+				listenerErr = err
+			}
+			fail(err)
+		})
 	}
 	var cause error
 	select {
@@ -245,8 +252,13 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 			}
 		}
 		group.Wait()
-		// Preserve a terminal task error even if the shutdown signal won the race.
-		done <- h.finishShutdown(deadline, cause, poolErr)
+		// Both exits are visible after the join, even when the shutdown
+		// signal closed admission before the listener reported its error.
+		reason := cause
+		if reason == nil {
+			reason = listenerErr
+		}
+		done <- h.finishShutdown(deadline, reason, poolErr)
 	}()
 	select {
 	case err := <-done:
