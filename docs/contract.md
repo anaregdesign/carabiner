@@ -1,6 +1,6 @@
 # Carabiner service contract
 
-[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). The glossary and ten rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
+[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) covers worker handoff. The glossary and eleven rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
 
 ## Glossary
 
@@ -45,11 +45,16 @@
 | G41 | Carabiner | Executable that hosts products and workers. | CAR-02 |
 | G42 | serve | Role that accepts product requests without running workers. | CAR-09 |
 | G43 | all | Role that combines serving and selected workers. | CAR-09 |
+| G45 | assignment | Exclusive right to consume a partition under a Hitch lease. | CAR-11 |
+| G46 | handoff | Conditional release of a Whistle assignment after all users finish. | CAR-11 |
+| G47 | quiesce | Stop new worker admission while allowing running tasks to finish. | CAR-08 |
+| G48 | join | Wait until every admitted task or request returns and gives up borrowed resources. | CAR-08 |
+| G49 | lease | Limited time during which an assignment remains valid. | CAR-11 |
 
 ## Rules
 
 ### CAR-01
-The exact RPC prefix select one product for dispatch. Reject duplicate handler registrations. Unknown procedures return 404. Denial before dispatch invokes no product. Keep the original 16 Whistle, 5 Searchlight and 8 Flashlight procedures including the document stream.
+The exact RPC prefix selects one product for dispatch. Reject duplicate handler registrations. Unknown procedures return 404. Denial before dispatch invokes no product. Keep the original 16 Whistle, 5 Searchlight and 8 Flashlight procedures including the document stream.
 
 ### CAR-02
 The Carabiner host uses public product configuration, handlers and checks. No proxy, private imports or additional storage transaction. Use matching client APIs.
@@ -70,10 +75,13 @@ Each product owns admission to its pool. A full pool rejects another call. Other
 GET and HEAD probe responses have no body and disable caching. The liveness probe returns 204 without storage. For readiness check all enabled services under one deadline, then check worker status and drain again. Return 204 only on success, otherwise 503. Serve metrics separately.
 
 ### CAR-08
-Drain on shutdown or worker exit. Cancel and join workers. At the deadline force connections closed and fail the process. A runtime must outlive all users of its borrowed clients. Unexpected worker completion also fails the process. Never replay an uncertain write automatically.
+On planned shutdown stop readiness, quiesce the shared worker pool and drain RPCs. Allow running workers to finish. Request cancellation if they still run when one fifth of the budget or one second remains, whichever is shorter. Use one deadline for shutdown. On unexpected worker or listener exit cancel workers immediately and fail the process. In both cases join workers and RPCs before closing runtimes. At the deadline force connections closed and fail the process. A runtime must outlive all users of its borrowed clients. Never replay an uncertain write automatically.
 
 ### CAR-09
 In the serve role run RPCs and check local storage. In the worker role run selected tasks without a listener. In the all role do both and supervise Whistle delivery when enabled. Products handle event reception, duplicates, recovery, bounded retries, assignment and time based work. The host owns one shared worker pool when background work is enabled. Initialization and administration remain separate.
 
 ### CAR-10
 Every replica opens the same product definitions. A client selects a Namespace explicitly. The client URI authenticates the caller. A Keyspace name grants no permission. Identical index names in different Namespaces must map to separate storage. External discovery and load balancing can replace a replica without moving stored data. Do not require sticky routing.
+
+### CAR-11
+Only a planned shutdown with successful worker and RPC completion can start handoff. In worker and all roles with Whistle workers, call `ReleaseAssignments` once after both joins and strictly before the deadline, while clients remain open. Whistle checks ownership of each assignment through Hitch. A failed handoff fails shutdown. A missed release or crash relies on lease expiry for recovery. A serve replica never releases assignments. Accept a replacement consuming queued work after release. Reject a release during active use, at the deadline or after unexpected worker exit.

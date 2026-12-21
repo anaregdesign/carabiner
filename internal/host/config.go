@@ -38,6 +38,7 @@ type instance struct {
 	resource closer
 	rpc      service
 	register registration
+	handoff  func(context.Context) error
 	check    func(context.Context) bool
 }
 type plan struct {
@@ -264,6 +265,7 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 			}
 			if work {
 				in.register = r.RegisterWorkers
+				in.handoff = r.ReleaseAssignments
 				if serve {
 					in.check = r.Ready
 				}

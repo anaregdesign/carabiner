@@ -226,3 +226,59 @@ theorem noMutation (p : Phase) (v : Bool) (xs : List Nat) (g : Bool) (n c : Nat)
 theorem positive : update .running true [1] true 0 1 Nat.succ 5 = 6 := by decide
 
 end Host
+
+namespace Host
+
+-- CAR-08 / CAR-11. Observe progress at the shutdown barrier. Joining each
+-- side is independent. A fault or timeout must remain visible to the host.
+structure Stop where
+  planned : Bool
+  enabled : Bool
+  rpcDone : Bool := false
+  poolDone : Bool := false
+  failed : Bool := false
+  expired : Bool := false
+  deriving DecidableEq, Repr
+
+inductive Notice where
+  | rpc | pool | error | timeout
+
+def record (s : Stop) : Notice → Stop
+  | .rpc => {s with rpcDone := true}
+  | .pool => {s with poolDone := true}
+  | .error => {s with failed := true}
+  | .timeout => {s with expired := true}
+
+def release (s : Stop) : Bool :=
+  s.planned && s.enabled && s.rpcDone && s.poolDone && !s.failed && !s.expired
+
+theorem handoff_iff (s : Stop) :
+    release s = true ↔ s.planned = true ∧ s.enabled = true ∧ s.rpcDone = true ∧
+      s.poolDone = true ∧ s.failed = false ∧ s.expired = false := by
+  simp [release, and_assoc]
+
+theorem afterFault (s : Stop) (ns : List Notice)
+    (bad : s.failed = true ∨ s.expired = true) :
+    release (ns.foldl record s) = false := by
+  induction ns generalizing s with
+  | nil => cases bad with
+    | inl h => simp [release,h]
+    | inr h => simp [release,h]
+  | cons n tail ih =>
+    apply ih
+    cases n <;> simp [record,bad]
+
+theorem joinsCommute (s : Stop) :
+    record (record s .rpc) .pool = record (record s .pool) .rpc := rfl
+
+theorem normalHandoff :
+    release ([.pool,.rpc].foldl record ⟨true,true,false,false,false,false⟩) = true := by decide
+
+def cleanExit (s : Stop) (handoffFailed closeFailed : Bool) : Bool :=
+  s.planned && s.rpcDone && s.poolDone && !s.failed && !s.expired &&
+  !(release s && handoffFailed) && !closeFailed
+
+theorem lossVisible (s : Stop) (c : Bool) (h : release s = true) :
+    cleanExit s true c = false := by simp [cleanExit,h]
+
+end Host

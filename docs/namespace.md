@@ -1,6 +1,6 @@
 # Namespace hosting
 
-[Issue #3](https://github.com/anaregdesign/carabiner/issues/3) · Fresh installation · [Shared decisions](https://github.com/anaregdesign/camp/issues/1) · [Naming examples](https://github.com/anaregdesign/camp/blob/v0.1.1/docs/specification.md#ns-02--same-naming-tests-in-each-repository)
+[Issue #3](https://github.com/anaregdesign/carabiner/issues/3) · Fresh installation · [Shared decisions](https://github.com/anaregdesign/camp/issues/1) · [Naming examples](https://github.com/anaregdesign/camp/blob/v0.2.0/docs/specification.md#ns-02--same-naming-tests-in-each-repository)
 
 When a caller selects `flint`, Carabiner dispatches the RPC to the registered product. That product resolves the same destination it would use standalone. The caller determines how to divide its data. Two callers selecting the same product and Namespace on one Hitch cluster share that storage.
 

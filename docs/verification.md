@@ -1,6 +1,6 @@
-# Verification record for v0.2.0
+# Verification record for v0.3.0
 
-[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) tracks the tested revisions. Each CI run checks the commit that it builds with the [contract](contract.md), Lean 4.36.0 and Go 1.26.11. The dependency versions and hashes are in go.mod and go.sum. Integration uses the matching clients, the executable from the image and three isolated Hitch Stores. The standalone commands use the same versions.
+[Issue 6](https://github.com/anaregdesign/carabiner/issues/6) extends [Issue 3](https://github.com/anaregdesign/carabiner/issues/3) with planned shutdown and handoff. Each CI run checks the commit that it builds with the [contract](contract.md), Lean 4.36.0 and Go 1.26.11. The dependency versions and hashes are in go.mod and go.sum. Integration uses the matching clients, the executable from the image and three isolated Hitch Stores. The standalone commands use the same versions.
 
 ~~~sh
 export GOWORK=off
@@ -27,13 +27,16 @@ Set `CARABINER_BINARY` to test an existing Linux executable for the Docker host 
 | CAR-05 | denial and noMutation on an opaque update | deny, probe and scrape checks, post-denial reads | X.509 and product authorization | PKI issuance and live trust rotation |
 | CAR-06 | bounded and noOvercommit for one capacity counter | records with a pending Pull and saturated watch pool, Ack and Search | Product admission and stream deadlines | Fleet-wide capacity and throughput |
 | CAR-07 | noLateProbe, late, workerExit | TestDeadlineAndDrainDuringLastCheck, TestLeanTraces, GET and HEAD over mTLS | Product readiness APIs honor cancellation | External monitoring behavior |
-| CAR-08 | irreversible and afterDrain | TestSupervision covers cancellation, deadline and unexpected exit. TestCombined checks redelivery and switch-back | OS termination after a forced exit | Power loss and arbitrary network partitions |
+| CAR-08 | irreversible and afterDrain | TestSupervision and TestJoinedHandoff cover cancellation, deadline and unexpected exit. TestCombined checks redelivery and switch-back | OS termination after a forced exit | Power loss and arbitrary network partitions |
 | CAR-09 | workerExit, staleActivation and success | TestSharedBudget, TestPoolOwnershipAndReadiness, supervision, actual maintenance notification offsets and async projection counts | Product ownership of settlement and assignment | Arbitrary crash sequences |
 | CAR-10 | separate, exact and unique | One principal, two Namespaces, four indexes, 16 query combinations and replacement of a serving replica | External discovery, stable configuration and shared storage | Production load balancers, Kubernetes scheduling and autoscaler capacity |
+| CAR-11 | handoff_iff, afterFault, joinsCommute, normalHandoff and lossVisible | TestHandoffOracle, TestJoinedHandoff and checkHandoff in TestCombined | Whistle joins its work and Hitch fences old epochs | Timing during network partitions and arbitrary shutdown interleavings |
 
-TestCombined starts both standalone and shared configurations in sequence. After the shared writes, the fixture starts a second RPC replica, drains the original with an active Pull and watch, then reads from the survivor and acknowledges the redelivered event. The standalone clients subsequently read the shared writes. Node checks the write and delivery paths and reads through the surviving replica. See [Flint 72](https://github.com/anaregdesign/flint/issues/72) for a downstream deployment.
+TestCombined starts both standalone and shared configurations in sequence. After the shared writes, the fixture starts a second RPC replica, drains the original with an active Pull and watch, then reads from the survivor and acknowledges the redelivered event. The fixture inspects the Whistle source assignment on Hitch before and after shutdown. It requires an empty owner, zero lease, increased epoch and no cursor regression. Two worker processes then start in succession. The replacement must take ownership within eight seconds and deliver through the live RPC peer. Stopping it must clear the assignment again. The standalone clients subsequently read the shared writes. Node checks the write and delivery paths and reads through the surviving replica. See [Flint 72](https://github.com/anaregdesign/flint/issues/72) for a downstream deployment.
 
 ## Review procedure
+
+[Handoff.lean](../formal/Handoff.lean) enumerates 64 combinations of planned stop, worker selection, pool failure, expiry, release failure and close failure after joining the RPC server and pool. [TestHandoffOracle](../internal/host/handoff_test.go) calls the shutdown path and compares invocation and exit status. TestJoinedHandoff separately uses a real pool with a controlled clock, including a worker that returns after the deadline. The Lean model treats completion observations as inputs. Go tests check the order of those observations.
 
 TestSharedBudget uses a synthetic registration per product with one and ten Namespaces, four tasks per product and Namespace. It checks worker, stream, control, queue and byte limits, wakes all tasks again and verifies the idle reservations. This checks scheduling independently of the transport and product-specific costs.
 
