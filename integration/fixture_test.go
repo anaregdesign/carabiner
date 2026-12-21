@@ -27,7 +27,7 @@ const indexes = `[{"name":"articles","namespace":"flint","maintenance_events":tr
 func settings() map[string]string {
 	m := map[string]string{
 		"WHISTLE_HITCH_POLICY_FILE": "/test/policy.json",
-		"WHISTLE_NAMESPACES":        `[{"name":"flint","topics":[{"name":"jobs","publish_client_uri":"spiffe://whistle.test/app","subscriptions":[{"name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull","history_client_uri":"spiffe://whistle.test/reader","operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops","read_payload":true,"discard":true}]}]}]}]`,
+		"WHISTLE_NAMESPACES":        `[{"name":"flint","topics":[{"name":"jobs","publish_client_uri":"spiffe://whistle.test/app","subscriptions":[{"name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull","history_client_uri":"spiffe://whistle.test/reader","operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops","read_payload":true,"discard":true}]}]}]},{"name":"shop","topics":[{"name":"jobs","publish_client_uri":"spiffe://whistle.test/app","subscriptions":[{"name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull","history_client_uri":"spiffe://whistle.test/reader","operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops","read_payload":true,"discard":true}]}]}]}]`,
 		"SEARCHLIGHT_INDEXES":       indexes, "SEARCHLIGHT_CURSOR_KEY_FILE": "/test/cursor",
 		"FLASHLIGHT_NAMESPACES":               `["flint"]`,
 		"FLASHLIGHT_HTTP_MAX_IN_FLIGHT":       "1",

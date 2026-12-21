@@ -258,19 +258,7 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 			if e != nil {
 				return instance{}, e
 			}
-			in := instance{resource: r}
-			if serve {
-				in.rpc = r
-				in.check = r.StorageReady
-			}
-			if work {
-				in.register = r.RegisterWorkers
-				in.handoff = r.ReleaseAssignments
-				if serve {
-					in.check = r.Ready
-				}
-			}
-			return in, nil
+			return whistleInstance(r, serve, work), nil
 		})
 	case "searchlight":
 		if serve {
@@ -336,4 +324,29 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 		}
 	}
 	return nil
+}
+
+// Whistle owns the complete membership list. Register once per runtime,
+// regardless of the number of Namespaces, Topics or partitions.
+type whistleRuntime interface {
+	service
+	StorageReady(context.Context) bool
+	RegisterWorkers(*workerpool.Pool) error
+	ReleaseAssignments(context.Context) error
+}
+
+func whistleInstance(r whistleRuntime, serve, work bool) instance {
+	in := instance{resource: r}
+	if serve {
+		in.rpc = r
+		in.check = r.StorageReady
+	}
+	if work {
+		in.register = r.RegisterWorkers
+		in.handoff = r.ReleaseAssignments
+		if serve {
+			in.check = r.Ready
+		}
+	}
+	return in
 }

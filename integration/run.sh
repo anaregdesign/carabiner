@@ -95,6 +95,8 @@ cat > "$work/client/policy.json" <<'POLICY'
 [
  {"keyspace":"whistle.flint","id":"jobs","partitions":1,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
  {"keyspace":"whistle.flint","id":"retry-pull","partitions":1,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
+ {"keyspace":"whistle.shop","id":"jobs","partitions":2,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
+ {"keyspace":"whistle.shop","id":"retry-pull","partitions":2,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
  {"keyspace":"searchlight.flint","id":"searchlight-maintenance","partitions":1,"publishers":["searchlight-fixture"],"groups":{"searchlight-maintain":["searchlight-fixture"]},"retention_bytes":1048576,"retention_millis":3600000},
  {"keyspace":"flashlight.flint","id":"changes","partitions":1,"publishers":["flashlight-fixture"],"groups":{"flashlight-projections":["flashlight-fixture"],"external":["flashlight-fixture"]},"retention_bytes":1048576,"retain_until_ack":true}
 ]
@@ -107,7 +109,7 @@ for n in 1 2 3; do
  docker run -d --name "$name-$n" --network "$name" --network-alias "store-$n" \
   --env "HITCH_STORE_ID=$n" --env HITCH_STORE_BOOTSTRAP=true \
   --env HITCH_STORE_SEEDS=1=https://store-1:8443,2=https://store-2:8443,3=https://store-3:8443 \
-  --env HITCH_STORE_KEYSPACE_GRANTS=coordinator/whistle-fixture=whistle.flint,coordinator/searchlight-fixture=searchlight.flint,coordinator/flashlight-fixture=flashlight.flint,coordinator/searchlight-fixture=searchlight.shop,coordinator/searchlight-fixture=searchlight.blog \
+  --env HITCH_STORE_KEYSPACE_GRANTS=coordinator/whistle-fixture=whistle.flint,coordinator/whistle-fixture=whistle.shop,coordinator/searchlight-fixture=searchlight.flint,coordinator/flashlight-fixture=flashlight.flint,coordinator/searchlight-fixture=searchlight.shop,coordinator/searchlight-fixture=searchlight.blog \
   --env "HITCH_CLUSTER_INCARNATION=$incarnation" --env HITCH_STORE_DATA_DIR=/var/lib/hitch \
   --env HITCH_TLS_CA_FILE=/tls/ca.pem --env HITCH_TLS_CERT_FILE=/tls/cert.pem --env HITCH_TLS_KEY_FILE=/tls/key.pem \
   --env "HITCH_STORE_MESSAGING=$(cat "$work/client/policy.json")" \
