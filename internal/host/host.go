@@ -12,20 +12,27 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/anaregdesign/camp/workerpool"
 )
 
 type host struct {
 	config
 	instances []instance
-	handlers  map[string]map[string]http.Handler
+	handlers  map[string]http.Handler
+	pool      *workerpool.Pool
 	running   atomic.Bool
 	close     func() error
 }
 
 func open(ctx context.Context, c config) (*host, error) {
-	h := &host{config: c, handlers: make(map[string]map[string]http.Handler)}
+	h := &host{config: c, handlers: make(map[string]http.Handler)}
 	h.close = sync.OnceValue(func() error {
 		var err error
+		if h.pool != nil {
+			h.pool.Drain()
+			<-h.pool.Done()
+		}
 		for i := len(h.instances) - 1; i >= 0; i-- {
 			err = errors.Join(err, h.instances[i].resource.Close())
 		}
@@ -34,9 +41,20 @@ func open(ctx context.Context, c config) (*host, error) {
 	for _, p := range c.plans {
 		in, e := p.open(ctx)
 		if e != nil {
-			return nil, errors.Join(fmt.Errorf("open %s/%s: %w", p.app, p.product, e), h.close())
+			return nil, errors.Join(fmt.Errorf("open %s: %w", p.product, e), h.close())
 		}
 		h.instances = append(h.instances, in)
+		if in.register != nil {
+			if h.pool == nil {
+				h.pool, e = workerpool.New(c.limits)
+				if e != nil {
+					return nil, errors.Join(e, h.close())
+				}
+			}
+			if err := in.register(h.pool); err != nil {
+				return nil, errors.Join(fmt.Errorf("register %s: %w", p.product, err), h.close())
+			}
+		}
 		if in.rpc != nil {
 			if err := h.mount(p, in.rpc); err != nil {
 				return nil, errors.Join(err, h.close())
@@ -46,11 +64,7 @@ func open(ctx context.Context, c config) (*host, error) {
 	return h, nil
 }
 func (h *host) mount(p plan, r service) error {
-	routes := h.handlers[p.app]
-	if routes == nil {
-		routes = map[string]http.Handler{}
-		h.handlers[p.app] = routes
-	}
+	routes := h.handlers
 	prefix, handler := r.Handler()
 	path := "/" + p.product + "/metrics"
 	if handler == nil || len(prefix) < 3 || prefix[0] != '/' || !strings.HasSuffix(prefix, "/") || strings.Count(prefix, "/") != 2 || routes[prefix] != nil || routes[path] != nil {
@@ -62,8 +76,11 @@ func (h *host) mount(p plan, r service) error {
 	}
 	return nil
 }
+func (h *host) active() bool {
+	return h.running.Load() && (h.pool == nil || h.pool.Ready())
+}
 func (h *host) ready(parent context.Context) bool {
-	if !h.running.Load() {
+	if !h.active() {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(parent, h.timeout)
@@ -74,7 +91,7 @@ func (h *host) ready(parent context.Context) bool {
 		}
 	}
 	end, _ := ctx.Deadline()
-	return ctx.Err() == nil && time.Now().Before(end) && h.running.Load()
+	return ctx.Err() == nil && time.Now().Before(end) && h.active()
 }
 func (h *host) probe(w http.ResponseWriter, r *http.Request, id string) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -119,19 +136,11 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.probe(w, r, id)
 		return
 	}
-	if !h.running.Load() {
+	if !h.active() {
 		w.WriteHeader(503)
 		return
 	}
-	app := h.single
-	if app == "" {
-		app = h.routes[id]
-	}
-	if app == "" {
-		w.WriteHeader(403)
-		return
-	}
-	routes := h.handlers[app]
+	routes := h.handlers
 	if m := routes[path]; m != nil && strings.HasSuffix(path, "/metrics") {
 		if r.Method != "GET" && r.Method != "HEAD" {
 			w.WriteHeader(405)
@@ -182,13 +191,13 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 		}
 	}
 	h.running.Store(true)
-	for _, in := range h.instances {
-		if in.run != nil {
-			group.Go(func() {
-				err := in.run(workers)
-				fail(errors.Join(errors.New("worker exited"), err))
-			})
-		}
+	var poolErr error
+	if h.pool != nil {
+		group.Go(func() {
+			poolErr = h.pool.Run(workers)
+			fail(errors.New("worker pool exited"))
+		})
+		<-h.pool.Started()
 	}
 	requests, abort := context.WithCancel(context.Background())
 	defer abort()
@@ -212,6 +221,9 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 	defer stop()
 	done := make(chan error, 1)
 	go func() {
+		if h.pool != nil {
+			h.pool.Drain()
+		}
 		for _, in := range h.instances {
 			if in.rpc != nil {
 				in.rpc.Drain()
@@ -225,7 +237,8 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 			}
 		}
 		group.Wait()
-		done <- h.close()
+		// Preserve a terminal task error even if the shutdown signal won the race.
+		done <- errors.Join(poolErr, h.close())
 	}()
 	select {
 	case err := <-done:

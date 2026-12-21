@@ -1,8 +1,8 @@
 # Carabiner
 
-Run Whistle, Searchlight and Flashlight on one HTTPS origin. The existing clients keep their service paths. One process opens each product through its public Go hosting API and talks to Hitch. The full configuration serves 29 RPCs. Select a subset if an application uses fewer products.
+Run Whistle, Searchlight and Flashlight on one HTTPS origin. Matching clients share a single origin and keep their product service paths. One process opens each product through its public Go hosting API and talks to Hitch. The full configuration serves 29 RPCs. Select a subset if an application uses fewer products.
 
-**Next design** · [Namespace hosting](docs/namespace.md) removes Environment and Application routing. Each product resolves its own `<product>.<namespace>` on fresh storage. The commands and settings below describe v0.1.0.
+[Namespace hosting](docs/namespace.md) uses one Keyspace per product and logical Namespace. Start on fresh storage with matching SDKs. The calling service chooses and authorizes the Namespace for each operation.
 
 ## Try the release
 
@@ -16,38 +16,36 @@ For a deployment with preprovisioned storage and keys, see the [RPC settings](de
 
 ~~~sh
 docker run --rm --network backend -p 8443:8443 --env-file deploy/serve.env \
-  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.1.0
+  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.2.0
 docker run --rm --network backend --env-file deploy/worker.env \
-  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.1.0
+  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.2.0
 ~~~
 
-Provision each index with the Searchlight initialization command before starting replicas. In this example, first configure a one-partition Hitch Topic named `searchlight-maintenance` in **each** Keyspace with publisher and `searchlight-maintain` Group grants. Apply [the product's maintenance policy](https://github.com/anaregdesign/searchlight/blob/server/v0.7.0/docs/maintenance.md) and match its registration on every writer and worker. The cursor key is a shared 32-byte file across replicas of one application.
+Provision each index with the Searchlight initialization command before starting replicas. In this example, first configure a one-partition Hitch Topic named `searchlight-maintenance` in `searchlight.flint` for both indexes with publisher and `searchlight-maintain` Group grants. Apply [the product's maintenance policy](https://github.com/anaregdesign/searchlight/blob/server/v0.8.0/docs/maintenance.md) and match its registration on every writer and worker. The cursor key is a shared 32-byte file across serving replicas.
 
 ## Configure the role
 
 | Setting | Value |
 | --- | --- |
-| `CARABINER_ENVIRONMENT`, `CARABINER_APPLICATIONS` | Required environment and comma-separated applications, such as `prod` and `shop,blog`. |
 | `CARABINER_PRODUCTS` | Defaults to `whistle,searchlight,flashlight`. For Flint use `whistle,flashlight`. |
 | `CARABINER_MODE` | `serve` runs RPCs. `worker` runs only selected jobs without a listener. The default `all` combines them. |
 | `CARABINER_WORKERS` | Comma-separated subset of products. Required in worker mode, forbidden in serve mode. In all mode it defaults to Whistle when enabled. Include Whistle explicitly if selecting additional jobs alongside it. |
-| `CARABINER_KEYSPACE_MODE` | Defaults to `scoped`. Set `existing` only for one application reusing existing storage names. |
 | `CARABINER_LISTEN_ADDR` | Defaults to `:8443`. Use a numeric port from 1 through 65535. |
 | `CARABINER_TLS_CERT_FILE`, `CARABINER_TLS_KEY_FILE` | Required PEM server chain and key when serving. |
 | `CARABINER_TLS_PROBE_CA_FILE`, `CARABINER_TLS_PROBE_CLIENT_URIS` | Required probe trust bundle and JSON array of exact client URIs when serving. |
 | `CARABINER_PROBE_TIMEOUT`, `CARABINER_SHUTDOWN_TIMEOUT` | Positive Go durations. Defaults are `2s` shared across readiness checks and `10s` for graceful shutdown. |
 
+The host creates one [Camp worker pool](https://github.com/anaregdesign/camp/tree/v0.1.1/workerpool) when background work is enabled. Each product registers tasks on that pool. Set positive integer limits per process. Defaults are `CARABINER_POOL_WORKERS=8`, `CARABINER_POOL_STREAMS=4`, `CARABINER_POOL_CONTROLS=4`, `CARABINER_POOL_QUEUE=1024`, `CARABINER_POOL_REGISTRATIONS=65536` and `CARABINER_POOL_BYTES=268435456`. The byte limit accounts for declared task costs. Provision memory for clients and RPCs separately.
+
 When using worker mode omit all listener and probe TLS settings. Do not set standalone product listener addresses or serving certificates. Product parsers validate their own remaining settings.
 
-* [Whistle](https://github.com/anaregdesign/whistle/blob/server/v0.10.0/docs/configuration.md) requires Hitch Direct, a dedicated Keyspace, the complete messaging policy, caller trust roots and Topics. Use URI grants for publication. Push destinations keep their own credentials. Whistle owns subscription leases, due times, retries and recovery. One manifest can remain after failed startup.
-* [Searchlight](https://github.com/anaregdesign/searchlight/blob/server/v0.7.0/docs/configuration.md) accepts multiple `SEARCHLIGHT_INDEXES`. Enable `maintenance_events` per index after provisioning Hitch PubSub. Maintenance reconciles on startup, after missed notifications and for time-dependent cleanup.
-* [Flashlight](https://github.com/anaregdesign/flashlight/blob/server/v0.18.0/docs/configuration.md) serves `FLASHLIGHT_DATABASES`. All Document clients for one runtime have access to its registered databases. Keep separate applications in separate runtimes. One projection job consumes one `FLASHLIGHT_HITCH_KEYSPACE` with a unique `FLASHLIGHT_PROJECTION_CONSUMER` and either a static partition or a managed principal. Prefix every projection setting with `WORKER_` when combined with serving, including its Hitch settings. In worker mode use the product's normal names. Use independent managed assignments or distinct static partitions for additional workers.
+* [Whistle](https://github.com/anaregdesign/whistle/blob/server/v0.11.0/docs/configuration.md) requires Hitch Direct, `WHISTLE_NAMESPACES` with explicit names, the complete messaging policy, caller trust roots and Topics. Use URI grants for publication. Push destinations keep their own credentials. Whistle owns subscription leases, due times, retries and recovery. One manifest can remain after failed startup.
+* [Searchlight](https://github.com/anaregdesign/searchlight/blob/server/v0.8.0/docs/configuration.md) accepts multiple entries in `SEARCHLIGHT_INDEXES` with an explicit `namespace` and local `name`. Enable `maintenance_events` per index after provisioning Hitch PubSub. Maintenance reconciles on startup, after missed notifications and for time-dependent cleanup.
+* [Flashlight](https://github.com/anaregdesign/flashlight/blob/server/v0.19.0/docs/configuration.md) serves `FLASHLIGHT_NAMESPACES`, a JSON array of initialized names. Use a unique `FLASHLIGHT_PROJECTION_CONSUMER` for each projection replica and either a static partition or a managed principal. Prefix every projection setting with `WORKER_` when combined with serving, including its Hitch settings. In worker mode use the product's normal names.
 
-## Applications and storage
+## Namespaces and storage
 
-Scope each Keyspace as `environment.application.product.resource`, for example `prod.shop.whistle.main`, `prod.shop.searchlight.articles` and `prod.shop.flashlight.main`. Each component starts with a lowercase ASCII letter and continues with lowercase letters, digits or hyphens. The full name has at most 64 bytes. Assign separate Hitch grants and credentials. Names alone convey no permission.
-
-With a single application use ordinary product variables. With multiple applications supply complete settings for each application. For `shop,blog` use `APP_SHOP_SEARCHLIGHT_INDEXES`, `APP_BLOG_SEARCHLIGHT_INDEXES` and similarly prefixed settings for every product. Uppercase the application and change hyphens to underscores in the prefix. Include `APP_SHOP_CLIENT_URIS` and `APP_BLOG_CLIENT_URIS` as disjoint JSON arrays of client and scraper identities when serving. Combined projection keys begin with `APP_SHOP_WORKER_FLASHLIGHT_`. The verified client URI selects one application. That product independently verifies its CA and permissions. Neither request headers nor document IDs select an application. See [the isolation test](integration/apps_test.go).
+Each product resolves `<product>.<namespace>`, for example `whistle.flint`, `searchlight.flint` and `flashlight.flint`. Start a Namespace with a lowercase ASCII letter and continue with lowercase letters, digits or hyphens. The complete Keyspace has at most 64 bytes. Every index in one Searchlight Namespace shares that Keyspace. Names are explicit on requests. The same verified client can access multiple Namespaces with the required service grants. Enforce user authorization before calling Carabiner and provide exact storage grants to the product runtimes. See [the isolation test](integration/namespaces_test.go).
 
 ## Operate replicas
 
@@ -62,8 +60,8 @@ curl --fail --silent --show-error --cacert server-ca.pem --cert probe.crt --key 
 
 Remove a replica from discovery and send SIGTERM. Give the process more time than the shutdown timeout. The host bounds the header read to 5s, request read to 10s, unary response write to 35s and idle time to 60s. Flashlight resets its deadline for each stream write and flush. Watchers should reconnect from their last acknowledged position. Reconcile any uncertain mutation by product ID or version before retrying. A worker crash or expired shutdown budget exits nonzero.
 
-## Upgrade and rollback
+## Replace a replica
 
-Pin a matching product release. Preserve the original Keyspaces, cursor keys, routing manifest and delivery groups. Use explicit existing mode for legacy names. Initialize only new empty storage. Take standalone listeners out of rotation, coordinate worker assignments, verify product reads and change progress, then point clients at the shared origin. For rollback restore the old listeners, grants, client origins and worker assignments against the same storage. Disable new maintenance flags before starting older binaries that cannot parse them.
+Provision each destination once. To alternate between standalone servers and a shared origin, pin matching product versions, share Hitch storage and cursor keys, and coordinate worker assignments. Drain the outgoing process, connect the clients to the new endpoint and verify reads and delivery progress. Reuse the initialized state on restart.
 
-[Issue 1](https://github.com/anaregdesign/carabiner/issues/1) · [Contract and glossary](docs/contract.md) · [Verification and limits](docs/verification.md)
+[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) · [Contract and glossary](docs/contract.md) · [Verification and limits](docs/verification.md)

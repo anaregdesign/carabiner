@@ -14,7 +14,7 @@ build_client() {
   fi
   (cd "$dest" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
 }
-build_client whistle 168f16703ac759bf9cae01e86f7db00f64bbd527
-build_client searchlight 75ba59e9380204456075563a412ed6e2f6176a80
-build_client flashlight 8ab3c266cdcac76fc583ab3a6d92ee0802873763
+build_client whistle 53d5e614a83892360275163101011bc6aecbff74
+build_client searchlight 5f03e4e8b6466fef6d4cf37380bf611e3a4209df
+build_client flashlight 1d156d06481c87b2452f41e18672483532a0ae87
 chmod -R a+rX "$out"

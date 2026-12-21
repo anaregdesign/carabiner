@@ -22,14 +22,14 @@ import (
 
 var products = []string{"whistle", "searchlight", "flashlight"}
 
-const indexes = `[{"name":"articles","keyspace":"articles","maintenance_events":true,"partitions":1,"fields":["body"],"readers":["spiffe://searchlight.test/reader"],"writers":["spiffe://searchlight.test/app"]}]`
+const indexes = `[{"name":"articles","namespace":"flint","maintenance_events":true,"partitions":1,"fields":["body"],"readers":["spiffe://searchlight.test/reader"],"writers":["spiffe://searchlight.test/app"]}]`
 
 func settings() map[string]string {
 	m := map[string]string{
-		"WHISTLE_HITCH_KEYSPACE": "whistle", "WHISTLE_HITCH_POLICY_FILE": "/test/policy.json",
-		"WHISTLE_TOPICS":      `[{"name":"jobs","publish_client_uri":"spiffe://whistle.test/app","subscriptions":[{"name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull","history_client_uri":"spiffe://whistle.test/reader","operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops","read_payload":true,"discard":true}]}]}]`,
-		"SEARCHLIGHT_INDEXES": indexes, "SEARCHLIGHT_CURSOR_KEY_FILE": "/test/cursor",
-		"FLASHLIGHT_DATABASES":                `["flashlight"]`,
+		"WHISTLE_HITCH_POLICY_FILE": "/test/policy.json",
+		"WHISTLE_NAMESPACES":        `[{"name":"flint","topics":[{"name":"jobs","publish_client_uri":"spiffe://whistle.test/app","subscriptions":[{"name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull","history_client_uri":"spiffe://whistle.test/reader","operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops","read_payload":true,"discard":true}]}]}]}]`,
+		"SEARCHLIGHT_INDEXES":       indexes, "SEARCHLIGHT_CURSOR_KEY_FILE": "/test/cursor",
+		"FLASHLIGHT_NAMESPACES":               `["flint"]`,
 		"FLASHLIGHT_HTTP_MAX_IN_FLIGHT":       "1",
 		"FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS": `["spiffe://flashlight.test/app","spiffe://flashlight.test/reader"]`,
 		"FLASHLIGHT_TLS_CHANGE_GROUPS":        `[{"uri":"spiffe://flashlight.test/app","group":"external"}]`,
@@ -111,19 +111,14 @@ func prepare(t *testing.T) {
 	check(t, sd.Initialize(ctx, s, defs))
 	f := store(t, "flashlight")
 	t.Cleanup(f.Close)
-	space, err := f.Keyspace("flashlight")
+	space, err := f.Keyspace("flashlight.flint")
 	check(t, err)
 	di := []doc.IndexDefinition{{Collection: "tickets", Name: "by_status", Fields: []doc.IndexField{{Path: []string{"status"}, Type: doc.StringField}}, Async: true, Count: true}}
 	feed := &doc.ChangeFeed{Topic: "changes", Partitions: 1, Collections: []string{"tickets"}}
 	check(t, fs.Initialize(ctx, space, di, feed))
 	m := settings()
-	m["CARABINER_APPLICATIONS"] = "fixture"
-	m["CARABINER_ENVIRONMENT"] = "test"
 	m["CARABINER_MODE"] = "worker"
 	m["CARABINER_WORKERS"] = "flashlight,searchlight"
-	m["CARABINER_KEYSPACE_MODE"] = "existing"
-	delete(m, "FLASHLIGHT_DATABASES")
-	m["FLASHLIGHT_HITCH_KEYSPACE"] = "flashlight"
 	m["FLASHLIGHT_PROJECTION_CONSUMER"] = "projector"
 	m["FLASHLIGHT_PROJECTION_PARTITION"] = "0"
 	launch(t, m)
@@ -206,7 +201,7 @@ func standalone(t *testing.T) target {
 func maintenance(t *testing.T, want uint64) {
 	cli := store(t, "searchlight")
 	defer cli.Close()
-	space, e := cli.Keyspace("articles")
+	space, e := cli.Keyspace("searchlight.flint")
 	check(t, e)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()

@@ -63,7 +63,7 @@ CERT
 }
 ca stores
 for n in 1 2 3; do leaf "store-$n" serverAuth,clientAuth "DNS:store-$n,URI:hitch://store/$n"; done
-for p in whistle searchlight flashlight shop blog; do leaf "client/$p-store" clientAuth "URI:hitch://coordinator/$p-fixture"; done
+for p in whistle searchlight flashlight; do leaf "client/$p-store" clientAuth "URI:hitch://coordinator/$p-fixture"; done
 ca probes
 leaf client/probe clientAuth URI:spiffe://test/probe
 ca endpoint
@@ -77,11 +77,6 @@ for p in whistle searchlight flashlight; do
     leaf "client/$p-none" clientAuth "DNS:localhost"
     if [[ "$p" = searchlight ]]; then
         leaf client/wrong-probe clientAuth URI:spiffe://test/probe
-        for app in shop blog; do
-            leaf "client/$app" clientAuth "URI:spiffe://searchlight.test/$app"
-            openssl rand 32 > "$work/client/$app.key"
-            chmod 644 "$work/client/$app.key"
-        done
     fi
     if [[ "$p" = whistle ]]; then
         leaf client/pull clientAuth URI:spiffe://whistle.test/pull
@@ -98,10 +93,10 @@ done
 openssl rand 32 > "$work/client/cursor"
 cat > "$work/client/policy.json" <<'POLICY'
 [
- {"keyspace":"whistle","id":"jobs","partitions":1,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
- {"keyspace":"whistle","id":"retry-pull","partitions":1,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
- {"keyspace":"articles","id":"searchlight-maintenance","partitions":1,"publishers":["searchlight-fixture"],"groups":{"searchlight-maintain":["searchlight-fixture"]},"retention_bytes":1048576,"retention_millis":3600000},
- {"keyspace":"flashlight","id":"changes","partitions":1,"publishers":["flashlight-fixture"],"groups":{"flashlight-projections":["flashlight-fixture"],"external":["flashlight-fixture"]},"retention_bytes":1048576,"retain_until_ack":true}
+ {"keyspace":"whistle.flint","id":"jobs","partitions":1,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
+ {"keyspace":"whistle.flint","id":"retry-pull","partitions":1,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
+ {"keyspace":"searchlight.flint","id":"searchlight-maintenance","partitions":1,"publishers":["searchlight-fixture"],"groups":{"searchlight-maintain":["searchlight-fixture"]},"retention_bytes":1048576,"retention_millis":3600000},
+ {"keyspace":"flashlight.flint","id":"changes","partitions":1,"publishers":["flashlight-fixture"],"groups":{"flashlight-projections":["flashlight-fixture"],"external":["flashlight-fixture"]},"retention_bytes":1048576,"retain_until_ack":true}
 ]
 POLICY
 chmod 644 "$work/client/cursor" "$work/client/policy.json"
@@ -112,7 +107,7 @@ for n in 1 2 3; do
  docker run -d --name "$name-$n" --network "$name" --network-alias "store-$n" \
   --env "HITCH_STORE_ID=$n" --env HITCH_STORE_BOOTSTRAP=true \
   --env HITCH_STORE_SEEDS=1=https://store-1:8443,2=https://store-2:8443,3=https://store-3:8443 \
-  --env HITCH_STORE_KEYSPACE_GRANTS=coordinator/whistle-fixture=whistle,coordinator/searchlight-fixture=articles,coordinator/flashlight-fixture=flashlight,coordinator/shop-fixture=test.shop.searchlight.articles,coordinator/shop-fixture=test.shop.searchlight.comments,coordinator/blog-fixture=test.blog.searchlight.articles,coordinator/blog-fixture=test.blog.searchlight.comments \
+  --env HITCH_STORE_KEYSPACE_GRANTS=coordinator/whistle-fixture=whistle.flint,coordinator/searchlight-fixture=searchlight.flint,coordinator/flashlight-fixture=flashlight.flint,coordinator/searchlight-fixture=searchlight.shop,coordinator/searchlight-fixture=searchlight.blog \
   --env "HITCH_CLUSTER_INCARNATION=$incarnation" --env HITCH_STORE_DATA_DIR=/var/lib/hitch \
   --env HITCH_TLS_CA_FILE=/tls/ca.pem --env HITCH_TLS_CERT_FILE=/tls/cert.pem --env HITCH_TLS_KEY_FILE=/tls/key.pem \
   --env "HITCH_STORE_MESSAGING=$(cat "$work/client/policy.json")" \

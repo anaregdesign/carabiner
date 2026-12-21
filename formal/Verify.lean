@@ -10,7 +10,8 @@ run_cmd do
   let mods := #[`Host]
   let allowed := #[`propext, `Classical.choice, `Quot.sound]
   for required in #[`Host.irreversible, `Host.noLateProbe, `Host.exact, `Host.unique, `Host.bounded,
-      `Host.denial, `Host.afterDrain, `Host.success, `Host.separate, `Host.noOvercommit,
+      `Host.denial, `Host.afterDrain, `Host.success, `Host.encode_exact, `Host.no_collision, `Host.exact_bytes,
+      `Host.conflict, `Host.share, `Host.duplicate, `Host.staleActivation, `Host.separate, `Host.noOvercommit,
       `Host.workerExit, `Host.late, `Host.noMutation, `Host.positive] do
     unless (env.find? required).any (·.isTheorem) do
       throwError "Missing host theorem {required}"

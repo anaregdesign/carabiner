@@ -23,7 +23,7 @@ import (
 
 func message(t *testing.T, who, url string) *w.Client {
 	t.Helper()
-	c, e := w.NewClient(client(t, who), url)
+	c, e := w.NewClient(client(t, who), url, "flint")
 	check(t, e)
 	return c
 }
@@ -33,9 +33,9 @@ func search(t *testing.T, who, url string) *s.Client {
 	check(t, e)
 	return c
 }
-func db(t *testing.T, who, url string) *f.Database {
+func db(t *testing.T, who, url string) *f.Namespace {
 	t.Helper()
-	return f.NewClient(client(t, who), url).Database("flashlight")
+	return f.NewClient(client(t, who), url).Namespace("flint")
 }
 func require(t *testing.T, yes bool, desc string) {
 	t.Helper()
@@ -160,7 +160,7 @@ func records(t *testing.T, h target, run string) {
 		time.Sleep(15 * time.Millisecond)
 	}
 	competitor := fconn.NewDocumentServiceClient(client(t, "flashlight"), u)
-	extra, e := competitor.WatchChanges(ctx, connect.NewRequest(&fwire.WatchChangesRequest{Database: "flashlight", Consumer: "overflow"}))
+	extra, e := competitor.WatchChanges(ctx, connect.NewRequest(&fwire.WatchChangesRequest{Namespace: "flint", Consumer: "overflow"}))
 	if e == nil {
 		defer extra.Close()
 		if extra.Receive() {
@@ -172,16 +172,16 @@ func records(t *testing.T, h target, run string) {
 		t.Fatalf("extra watch: %v", e)
 	}
 	sl := search(t, "searchlight", h.url["searchlight"])
-	info, e := sl.DescribeIndex(ctx, "articles")
+	info, e := sl.DescribeIndex(ctx, "flint", "articles")
 	check(t, e)
-	_, e = sl.Write(ctx, &s.WriteRequest{Index: "articles", Epoch: info.Epoch, Changes: []*s.Change{s.Put(run, 1, &s.Field{Name: "body", Text: "carabiner " + run})}})
+	_, e = sl.Write(ctx, &s.WriteRequest{Namespace: "flint", Index: "articles", Epoch: info.Epoch, Changes: []*s.Change{s.Put(run, 1, &s.Field{Name: "body", Text: "carabiner " + run})}})
 	check(t, e)
-	g, e := sl.Get(ctx, &s.GetRequest{Index: "articles", Epoch: info.Epoch, Id: run})
+	g, e := sl.Get(ctx, &s.GetRequest{Namespace: "flint", Index: "articles", Epoch: info.Epoch, Id: run})
 	check(t, e)
 	require(t, g.Document.Id == run, "search Get")
-	_, e = sl.Analyze(ctx, &s.AnalyzeRequest{Index: "articles", Epoch: info.Epoch, Text: run})
+	_, e = sl.Analyze(ctx, &s.AnalyzeRequest{Namespace: "flint", Index: "articles", Epoch: info.Epoch, Text: run})
 	check(t, e)
-	res, e := sl.Search(ctx, &s.SearchRequest{Index: "articles", Epoch: info.Epoch, Text: run, Mode: s.All})
+	res, e := sl.Search(ctx, &s.SearchRequest{Namespace: "flint", Index: "articles", Epoch: info.Epoch, Text: run, Mode: s.All})
 	check(t, e)
 	require(t, len(res.Hits) == 1 && res.Hits[0].Id == run, "search result mismatch")
 	noGroup := db(t, "flashlight-reader", u)
@@ -337,9 +337,9 @@ func deny(t *testing.T, h target) {
 		denied("Publish", err)
 		wri := search(t, role("searchlight"), h.url["searchlight"])
 		r := search(t, "searchlight", h.url["searchlight"])
-		ep, e := r.DescribeIndex(ctx, "articles")
+		ep, e := r.DescribeIndex(ctx, "flint", "articles")
 		check(t, e)
-		_, err = wri.Write(ctx, &s.WriteRequest{Index: "articles", Epoch: ep.Epoch, Changes: []*s.Change{s.Put("denied", 1, &s.Field{Name: "body", Text: "denied"})}})
+		_, err = wri.Write(ctx, &s.WriteRequest{Namespace: "flint", Index: "articles", Epoch: ep.Epoch, Changes: []*s.Change{s.Put("denied", 1, &s.Field{Name: "body", Text: "denied"})}})
 		denied("Write", err)
 		fl := db(t, role("flashlight"), h.url["flashlight"])
 		if mode != "role" {
@@ -355,9 +355,9 @@ func deny(t *testing.T, h target) {
 	_, e = message(t, "whistle", h.url["whistle"]).LookupPublish(ctx, "jobs", "unauthorized")
 	require(t, connect.CodeOf(e) == connect.CodeNotFound, "unexpected publication after rejection")
 	r := search(t, "searchlight", h.url["searchlight"])
-	ep, e := r.DescribeIndex(ctx, "articles")
+	ep, e := r.DescribeIndex(ctx, "flint", "articles")
 	check(t, e)
-	_, e = r.Get(ctx, &s.GetRequest{Index: "articles", Epoch: ep.Epoch, Id: "denied"})
+	_, e = r.Get(ctx, &s.GetRequest{Namespace: "flint", Index: "articles", Epoch: ep.Epoch, Id: "denied"})
 	require(t, connect.CodeOf(e) == connect.CodeNotFound, "unexpected article after rejection")
 	req, e := http.NewRequestWithContext(ctx, "POST", h.url["flashlight"]+"/flashlight.v1.DocumentService/Unknown", nil)
 	check(t, e)
@@ -421,9 +421,9 @@ func restart(t *testing.T, h target, start func(*testing.T) target, run string) 
 	_, e = message(t, "whistle", second.url["whistle"]).LookupPublish(ctx, "jobs", "job-"+run)
 	check(t, e)
 	sclient := search(t, "searchlight", second.url["searchlight"])
-	idx, e := sclient.DescribeIndex(ctx, "articles")
+	idx, e := sclient.DescribeIndex(ctx, "flint", "articles")
 	check(t, e)
-	_, e = sclient.Get(ctx, &s.GetRequest{Index: "articles", Epoch: idx.Epoch, Id: run})
+	_, e = sclient.Get(ctx, &s.GetRequest{Namespace: "flint", Index: "articles", Epoch: idx.Epoch, Id: run})
 	check(t, e)
 	t.Log(run, "restart retained data, redelivered and acknowledged original event")
 }
@@ -434,7 +434,7 @@ func TestCombined(t *testing.T) {
 	}
 	prepare(t)
 	if mode != "standalone" {
-		if !t.Run("applications", applications) {
+		if !t.Run("namespaces", namespaces) {
 			t.FailNow()
 		}
 	}
@@ -472,9 +472,9 @@ func TestCombined(t *testing.T) {
 			_, e := message(t, "whistle", h.url["whistle"]).LookupPublish(t.Context(), "jobs", "job-shared")
 			check(t, e)
 			sl := search(t, "searchlight", h.url["searchlight"])
-			info, e := sl.DescribeIndex(t.Context(), "articles")
+			info, e := sl.DescribeIndex(t.Context(), "flint", "articles")
 			check(t, e)
-			_, e = sl.Get(t.Context(), &s.GetRequest{Index: "articles", Epoch: info.Epoch, Id: "shared"})
+			_, e = sl.Get(t.Context(), &s.GetRequest{Namespace: "flint", Index: "articles", Epoch: info.Epoch, Id: "shared"})
 			check(t, e)
 			doc, e := db(t, "flashlight", h.url["flashlight"]).Get(t.Context(), f.Key{Collection: "tickets", ID: "shared"})
 			check(t, e)

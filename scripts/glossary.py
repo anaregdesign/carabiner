@@ -26,7 +26,7 @@ def audit(source):
         for use in uses.split(", "):
             if not re.search(r"\b" + re.escape(term) + r"(?:s|es)?\b", sections[use], re.I):
                 raise ValueError(f"Missing {term} in {use}")
-    if ids != {f"G{n:02d}" for n in range(1,45)}:
+    if ids != {f"G{n:02d}" for n in range(1,45) if n not in (1,24,25,31,44)}:
         raise ValueError("Missing definition")
     vocabulary = set()
     for line in review.read_text().splitlines():
@@ -46,7 +46,7 @@ def audit(source):
 
 audit(text)
 for broken in (text + " UndefinedThing", text.replace("Keyspace", "KeySpace", 1),
-               text.replace("| G02 | product |", "| G02 | application |"),
+               text.replace("| G02 | product |", "| G02 | replica |"),
                text.replace("| G03 |", "| G02 |")):
     try:
         audit(broken)

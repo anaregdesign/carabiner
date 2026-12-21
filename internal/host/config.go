@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anaregdesign/camp/workerpool"
 	fh "github.com/anaregdesign/flashlight/server/hosting"
 	sh "github.com/anaregdesign/searchlight/server/hosting"
 	wh "github.com/anaregdesign/whistle/server/hosting"
@@ -32,24 +33,23 @@ type service interface {
 	Ready(context.Context) bool
 	Drain()
 }
-type job func(context.Context) error
+type registration func(*workerpool.Pool) error
 type instance struct {
 	resource closer
 	rpc      service
-	run      job
+	register registration
 	check    func(context.Context) bool
 }
 type plan struct {
-	app, product string
-	open         func(context.Context) (instance, error)
+	product string
+	open    func(context.Context) (instance, error)
 }
 type config struct {
 	addr           string
 	tls            *tls.Config
 	probeCA        *x509.CertPool
 	probes         map[string]bool
-	routes         map[string]string
-	single         string
+	limits         workerpool.Limits
 	grace, timeout time.Duration
 	plans          []plan
 }
@@ -122,10 +122,6 @@ func load(env lookup) (config, error) {
 		}
 		return d
 	}
-	apps, e := names(get("APPLICATIONS", ""), nil)
-	if e != nil {
-		return c, fmt.Errorf("CARABINER_APPLICATIONS: %w", e)
-	}
 	selected, e := names(get("PRODUCTS", strings.Join(products, ",")), products)
 	if e != nil {
 		return c, fmt.Errorf("CARABINER_PRODUCTS: %w", e)
@@ -154,10 +150,30 @@ func load(env lookup) (config, error) {
 	if e != nil || c.timeout <= 0 {
 		return c, errors.New("invalid CARABINER_PROBE_TIMEOUT")
 	}
-	environment := get("ENVIRONMENT", "")
-	keyMode := get("KEYSPACE_MODE", "scoped")
-	if (keyMode != "scoped" && (keyMode != "existing" || len(apps) != 1)) || !slug.MatchString(environment) {
-		return c, errors.New("invalid environment or Keyspace mode")
+	if len(workers) > 0 {
+		c.limits = workerpool.DefaultLimits()
+		for _, setting := range []struct {
+			name   string
+			target *int
+		}{
+			{"WORKERS", &c.limits.Workers},
+			{"STREAMS", &c.limits.Streams},
+			{"CONTROLS", &c.limits.Controls},
+			{"QUEUE", &c.limits.Queue},
+			{"REGISTRATIONS", &c.limits.Registrations},
+		} {
+			name := "POOL_" + setting.name
+			n, err := strconv.Atoi(get(name, strconv.Itoa(*setting.target)))
+			if err != nil || n <= 0 {
+				return c, fmt.Errorf("invalid CARABINER_%s", name)
+			}
+			*setting.target = n
+		}
+		size, err := strconv.ParseInt(get("POOL_BYTES", strconv.FormatInt(c.limits.Bytes, 10)), 10, 64)
+		if err != nil || size <= 0 {
+			return c, errors.New("invalid CARABINER_POOL_BYTES")
+		}
+		c.limits.Bytes = size
 	}
 	if mode != "worker" {
 		if e = c.listener(get); e != nil {
@@ -170,70 +186,57 @@ func load(env lookup) (config, error) {
 			}
 		}
 	}
-	c.routes = map[string]string{}
-	owners := map[string]string{}
-	for _, app := range apps {
-		prefix := ""
-		if len(apps) > 1 {
-			prefix = "APP_" + strings.ToUpper(strings.ReplaceAll(app, "-", "_")) + "_"
-			if mode != "worker" {
-				raw, _ := env(prefix + "CLIENT_URIS")
-				ids, e := identities(raw)
-				if e != nil {
-					return c, fmt.Errorf("%sCLIENT_URIS: %w", prefix, e)
-				}
-				for id := range ids {
-					if c.routes[id] != "" {
-						return c, errors.New("ambiguous application identity")
-					}
-					c.routes[id] = app
-				}
-			}
-		} else {
-			c.single = app
+	owners := make(map[string]string)
+	for _, p := range selected {
+		serve, work := mode != "worker", slices.Contains(workers, p)
+		if !serve && !work {
+			continue
 		}
-		read := func(k string) (string, bool) { return env(prefix + k) }
-		for _, p := range selected {
-			serve, work := mode != "worker", slices.Contains(workers, p)
-			if !serve && !work {
-				continue
+		for _, key := range []string{"LISTEN_ADDR", "METRICS_LISTEN_ADDR", "TLS_CERT_FILE", "TLS_KEY_FILE"} {
+			k := strings.ToUpper(p) + "_" + key
+			_, set := env(k)
+			_, workerSet := env("WORKER_" + k)
+			if set || workerSet {
+				return c, fmt.Errorf("%s is owned by the host", k)
 			}
-			for _, key := range []string{"LISTEN_ADDR", "METRICS_LISTEN_ADDR", "TLS_CERT_FILE", "TLS_KEY_FILE"} {
-				k := strings.ToUpper(p) + "_" + key
-				_, set := read(k)
-				_, workerSet := read("WORKER_" + k)
-				if set || workerSet {
-					return c, fmt.Errorf("%s is owned by the host", k)
+		}
+		register := func(keys []string, ca string, open func(context.Context) (instance, error)) error {
+			if err := declare(owners, p, keys); err != nil {
+				return err
+			}
+			if ca != "" {
+				if err := addCA(c.tls.ClientCAs, ca); err != nil {
+					return err
 				}
 			}
-			scope := environment + "." + app + "." + p + "."
-			register := func(keys []string, ca string, open func(context.Context) (instance, error)) error {
-				if len(keys) == 0 {
-					return errors.New("missing Keyspace")
-				}
-				for i, k := range keys {
-					if k == "" || slices.Contains(keys[:i], k) || (owners[k] != "" && owners[k] != scope) {
-						return errors.New("duplicate or missing Keyspace")
-					}
-					if keyMode == "scoped" && (!strings.HasPrefix(k, scope) || !slug.MatchString(strings.TrimPrefix(k, scope)) || len(k) > 64) {
-						return fmt.Errorf("expected Keyspace under %s", scope)
-					}
-					owners[k] = scope
-				}
-				if ca != "" {
-					if err := addCA(c.tls.ClientCAs, ca); err != nil {
-						return err
-					}
-				}
-				c.plans = append(c.plans, plan{app, p, open})
-				return nil
-			}
-			if e = configure(p, serve, work, read, register); e != nil {
-				return c, fmt.Errorf("%s/%s: %w", app, p, e)
-			}
+			c.plans = append(c.plans, plan{p, open})
+			return nil
+		}
+		if e = configure(p, serve, work, env, register); e != nil {
+			return c, fmt.Errorf("%s: %w", p, e)
 		}
 	}
 	return c, nil
+}
+
+// declare checks product declarations without constructing a destination.
+// Serving and background work may share the same product declaration.
+func declare(owners map[string]string, product string, keys []string) error {
+	if !slices.Contains(products, product) || len(keys) == 0 {
+		return errors.New("unknown product or missing Keyspace")
+	}
+	seen := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		prefix, name, ok := strings.Cut(key, ".")
+		if !ok || prefix != product || len(key) > 64 || !slug.MatchString(name) || seen[key] || (owners[key] != "" && owners[key] != product) {
+			return fmt.Errorf("invalid or conflicting %s Keyspace %q", product, key)
+		}
+		seen[key] = true
+	}
+	for _, key := range keys {
+		owners[key] = product
+	}
+	return nil
 }
 
 type register func([]string, string, func(context.Context) (instance, error)) error
@@ -260,7 +263,7 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 				in.check = r.StorageReady
 			}
 			if work {
-				in.run = r.RunWorkers
+				in.register = r.RegisterWorkers
 				if serve {
 					in.check = r.Ready
 				}
@@ -293,7 +296,7 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 				if e != nil {
 					return instance{}, e
 				}
-				return instance{resource: r, run: r.RunWorkers}, nil
+				return instance{resource: r, register: r.RegisterWorkers}, nil
 			})
 		}
 	case "flashlight":
@@ -326,7 +329,7 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 				if e != nil {
 					return instance{}, e
 				}
-				return instance{resource: r, run: r.RunWorkers}, nil
+				return instance{resource: r, register: r.RegisterWorkers}, nil
 			})
 		}
 	}
