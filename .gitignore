@@ -1,0 +1,4 @@
+formal/.lake/
+*.test
+/bin/
+integration/job.*/

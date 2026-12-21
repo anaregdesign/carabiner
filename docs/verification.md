@@ -1,0 +1,40 @@
+# Verification record for v0.1.0
+
+[Issue 1](https://github.com/anaregdesign/carabiner/issues/1) tracks the tested revisions. Each CI run checks the commit that it builds with the [contract](contract.md), Lean 4.36.0 and Go 1.26.11. The dependency versions and hashes are in go.mod and go.sum. Integration uses the existing clients, the executable from the image and three isolated Hitch Stores. The standalone commands use the same versions.
+
+~~~sh
+export GOWORK=off
+go mod tidy -diff
+go mod verify
+go vet ./...
+go test -race -count=1 ./...
+bash scripts/verify.sh
+bash integration/run.sh both
+~~~
+
+Set `CARABINER_BINARY` to test an existing Linux executable for the Docker host architecture. The fixture needs a local Docker socket, Bash, OpenSSL, Node and npm. Use `CHECK_SUBNET` to select an unused private subnet. The fixture tests actual TLS and delivery. The race detector covers the local Go tests. The Node SDK source revisions are pinned in [node.sh](../integration/node.sh).
+
+## Claims and boundaries
+
+**Proven** describes the [Lean model](../formal/Host.lean) only. **Tested** names executable checks. **Assumed** records dependencies on deployment and product contracts. **Unverified** identifies limits of the checks.
+
+| Rule | Proven | Tested | Assumed | Unverified |
+| --- | --- | --- | --- | --- |
+| CAR-01 | exact, unique, afterDrain | TestRollback, TestCombined inventory and unknown path | Stable service descriptors | Arbitrary future schema changes |
+| CAR-02 | No API compatibility proof | Module build with no replacements, both client suites | Versioned public hosting APIs | Other SDKs |
+| CAR-03 | separate for structured keys | TestInput and applications | Product validators and least-privilege Hitch grants | Arbitrary external grant configurations |
+| CAR-04 | Starting from opening can reach running | TestRollback checks a failed second Open and duplicate mounts | Products release internal acquisitions on failure | Process death midway through storage bootstrap |
+| CAR-05 | denial and noMutation on an opaque update | deny, probe and scrape checks, post-denial reads | X.509 and product authorization | PKI issuance and live trust rotation |
+| CAR-06 | bounded and noOvercommit for one capacity counter | records with a pending Pull and saturated watch pool, Ack and Search | Product admission and stream deadlines | Fleet-wide capacity and throughput |
+| CAR-07 | noLateProbe, late, workerExit | TestDeadlineAndDrainDuringLastCheck, TestLeanTraces, GET and HEAD over mTLS | Product readiness APIs honor cancellation | External monitoring behavior |
+| CAR-08 | irreversible and afterDrain | TestSupervision covers cancellation, deadline and unexpected exit. TestCombined checks redelivery and switch-back | OS termination after a forced exit | Power loss and arbitrary network partitions |
+| CAR-09 | workerExit and success | Supervision, actual maintenance notification offsets and async projection counts | Product ownership of settlement and assignment | Arbitrary crash sequences |
+| CAR-10 | separate, exact and unique | Two clients, two applications, four indexes and replacement of a serving replica | External discovery, stable configuration and shared storage | Production load balancers, Kubernetes scheduling and autoscaler capacity |
+
+TestCombined starts both standalone and shared configurations in sequence. After the shared writes, the fixture starts a second RPC replica, drains the original with an active Pull and watch, then reads from the survivor and acknowledges the redelivered event. The standalone clients subsequently read the shared writes. Node checks the write and delivery paths and reads through the surviving replica. See [Flint 70](https://github.com/anaregdesign/flint/issues/70) for a downstream deployment.
+
+## Review procedure
+
+The kernel replays Host. The audit rejects missing named claims and nonstandard axioms. Trace.lean enumerates all 64 combinations of starting state, storage health, deadline validity, TLS verification, registration and failure during a check. TestLeanTraces compares readiness and actual HTTP dispatch with those expected outcomes. The fixtures observe real operations independently. These comparisons cover the specified inputs and do not prove implementation equivalence for other inputs.
+
+The English normative text is docs/contract.md including its glossary and references to the ten numbered rules. The vocabulary classifies names and inflections, fixed identifiers and protocol literals, structural labels and ordinary prose. Prose supplies grammar and descriptions with no independent protocol meanings. The glossary identifies contract-specific meanings. The checker scans the full file and rejects vocabulary drift, missing usage references, duplicated terms and duplicated IDs. Negative tests inject a new word, a variant and duplicate definitions. Human review checks meanings and component boundaries. Setup examples, this evidence record and upstream product specifications have separate scopes.
