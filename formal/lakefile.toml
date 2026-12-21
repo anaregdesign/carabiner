@@ -1,0 +1,5 @@
+name = "carabiner"
+defaultTargets = ["Host"]
+[[lean_lib]]
+name = "Host"
+leanOptions = {warningAsError = true}

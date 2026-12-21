@@ -1,0 +1,34 @@
+FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS build
+WORKDIR /src
+ENV GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+
+ARG TARGETOS
+ARG TARGETARCH
+ENV GOOS=$TARGETOS GOARCH=$TARGETARCH
+RUN go build -mod=readonly -trimpath -buildvcs=false -o /rootfs/carabiner ./cmd/carabiner
+
+# Ship notices for Go and the modules linked into the server.
+RUN set -eu; \
+    licenses=/rootfs/usr/share/licenses; \
+    mkdir -p "$licenses/go"; \
+    cp "$(go env GOROOT)"/LICENSE "$(go env GOROOT)"/PATENTS "$licenses/go/"; \
+    go list -mod=readonly -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' \
+        ./cmd/carabiner > /tmp/modules; \
+    sort -u /tmp/modules | while read -r module directory; do \
+        [ -n "$module" ] || continue; \
+        mkdir -p "$licenses/$module"; \
+        for notice in "$directory"/LICENSE* "$directory"/NOTICE*; do \
+            if [ -f "$notice" ]; then cp "$notice" "$licenses/$module/"; fi; \
+        done; \
+    done
+
+FROM scratch
+COPY --from=build /rootfs/ /
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+USER 65532:65532
+EXPOSE 8443
+ENTRYPOINT ["/carabiner"]
