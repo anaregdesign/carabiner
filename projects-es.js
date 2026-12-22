@@ -2,7 +2,7 @@ guideCopy.es = {
   docs:"Documentación", home:"Resumen", projects:"Proyectos", learn:"Guías", labs:"Laboratorio",
   search:"Buscar", prompt:"Buscar proyectos y conceptos", empty:"Sin resultados. Prueba con otro término.", close:"Cerrar",
   headline:["Una plataforma","para los servicios","de tu aplicación"],
-  lead:"Carabiner ejecuta la búsqueda de texto completo, la base de datos documental y la cola de tareas en un mismo proceso. Comparten CPU y memoria en Carabiner y el espacio en disco de varios servidores a través de Hitch. Flint autentica a los usuarios.",
+  lead:"La búsqueda de texto completo, la base de datos documental y la cola de tareas comparten CPU y memoria en cada réplica de Carabiner. Todas usan el mismo clúster de Hitch. Tanto la aplicación como Flint, el servicio de autenticación, usan Carabiner.",
   diagram:["App","Acceso","Texto completo","BD documental","Cola de tareas","CPU y memoria compartidas","Disco compartido"],
   storage:["Almacenamiento distribuido","Explorar tres réplicas","Archivos de Tarp"],
   scaling:{

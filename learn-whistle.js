@@ -40,13 +40,13 @@ window.lessons.push(
         "在同一個 Topic 上為每個接收端各建立一個 Subscription。連到同一個 Subscription 的多個 Worker 會分擔工作。Publish 成功表示 Whistle 已將訊息寫入儲存空間，此時各項服務可能還在處理。"
       ]
     },
-    sequence: {
-      ja: [["一度送信","Topic · jobs"],["二つに配信","mail + audit"],["失敗した側だけ再配信","audit"]],
-      en: [["Publish once","Topic · jobs"],["Deliver to both","mail + audit"],["Retry the failed delivery","audit"]],
-      es: [["Publicar una vez","Topic · jobs"],["Entregar a ambos","mail + audit"],["Repetir la entrega fallida","audit"]],
-      ko: [["한 번 발행","Topic · jobs"],["두 곳에 전달","mail + audit"],["실패한 곳에만 재전송","audit"]],
-      "zh-Hans": [["发布一次","Topic · jobs"],["分别投递","mail + audit"],["只重试失败的一方","audit"]],
-      "zh-Hant": [["發布一次","Topic · jobs"],["分別傳送","mail + audit"],["只重試失敗的一方","audit"]]
+    diagram: {
+      ja: ["Whistle は Subscription ごとに進捗を記録するので、失敗した audit だけに再配信できます。","1回の Publish","完了","再配信なし","失敗","再配信"],
+      en: ["Whistle tracks each Subscription separately, so it can retry just the failed delivery to audit.","Publish once","Completed","No retry","Failed","Retry"],
+      es: ["Whistle registra el progreso de cada Subscription por separado y puede reintentar solo la entrega fallida a audit.","Una publicación","Completada","Sin reintento","Fallida","Reintento"],
+      ko: ["Whistle은 Subscription별로 진행 상황을 기록하므로 실패한 audit에만 다시 보낼 수 있어요.","한 번 발행","완료","재전송 없음","실패","재전송"],
+      "zh-Hans": ["Whistle 分别记录每个 Subscription 的进度，因此可以只向失败的 audit 重新投递。","发布一次","已完成","无需重试","失败","重新投递"],
+      "zh-Hant": ["Whistle 分別記錄每個 Subscription 的進度，因此可以只向失敗的 audit 重新傳送。","發布一次","已完成","無須重試","失敗","重新傳送"]
     }
   },
   {
@@ -90,13 +90,13 @@ window.lessons.push(
         "在這個例子中，為 publication_id 和 Subscription 的組合設定唯一性限制。delivery_id 每次傳送都會改變。交易提交後，主動透過 Pull 取得訊息的 Worker 帶著 Receipt 送出 Ack。透過 Push 接收訊息的服務則要在期限前回傳 HTTP 2xx。"
       ]
     },
-    sequence: {
-      ja: [["初回の配信","P42 · audit"],["返事が届かず再配信","P42 · audit"],["保存された行数","1"]],
-      en: [["First delivery","P42 · audit"],["Retry after lost reply","P42 · audit"],["Rows saved","1"]],
-      es: [["Primera entrega","P42 · audit"],["Reintento tras perder la respuesta","P42 · audit"],["Filas guardadas","1"]],
-      ko: [["첫 전달","P42 · audit"],["응답 유실 후 재전송","P42 · audit"],["저장된 행 수","1"]],
-      "zh-Hans": [["首次投递","P42 · audit"],["回复丢失后重试","P42 · audit"],["保存的行数","1"]],
-      "zh-Hant": [["首次傳送","P42 · audit"],["回覆遺失後重試","P42 · audit"],["儲存的筆數","1"]]
+    diagram: {
+      ja: ["audit は同じ P42 を二度受け取っても、履歴を1行だけ残します。","初回の配信","保存後に応答が消失","再配信","保存済みの行を確認","履歴は1行"],
+      en: ["Even when audit receives P42 twice, it records just one row.","First delivery","Reply lost after save","Redelivery","Existing row found","One saved row"],
+      es: ["Aunque audit reciba P42 dos veces, solo registra una fila.","Entrega","Se pierde la respuesta tras guardar","Reintento","La fila ya existe","Una fila guardada"],
+      ko: ["audit은 P42를 두 번 받아도 한 행만 기록해요.","첫 전달","저장 후 응답 유실","재전송","기존 기록 확인","저장된 행 1개"],
+      "zh-Hans": ["即使 audit 收到两次 P42，也只会保存一条记录。","首次投递","保存后回复丢失","再次投递","找到已有记录","一条记录"],
+      "zh-Hant": ["即使 audit 收到兩次 P42，也只會儲存一筆紀錄。","首次傳送","儲存後回覆遺失","再次傳送","找到已有紀錄","一筆紀錄"]
     }
   },
   {
@@ -140,13 +140,13 @@ window.lessons.push(
         "Whistle 將排程訊息暫存在分割區之外，到了 NotBefore 才允許它進入分割區。這樣一來，稍後發布的緊急訊息就能先送出。實際送達時間可能晚於指定時間。Tick 也可能延遲、重複或漏掉，因此應用程式需自行保存期限和處理進度。"
       ]
     },
-    sequence: {
-      ja: [["配信予約を受け付ける","08:50"],["急ぎの別件を配信","08:55"],["予約分を配信できる時刻","09:00 · NotBefore"]],
-      en: [["Accept a scheduled message","08:50"],["Deliver a new urgent message","08:55"],["Scheduled message eligible","09:00 · NotBefore"]],
-      es: [["Aceptar el mensaje programado","08:50"],["Entregar otro mensaje urgente","08:55"],["Se puede enviar el primero","09:00 · NotBefore"]],
-      ko: [["예약 메시지 접수","08:50"],["새 긴급 메시지 전달","08:55"],["예약 메시지 전달 가능","09:00 · NotBefore"]],
-      "zh-Hans": [["接受定时消息","08:50"],["投递新的紧急消息","08:55"],["定时消息可开始投递","09:00 · NotBefore"]],
-      "zh-Hant": [["接受排程訊息","08:50"],["傳送新的緊急訊息","08:55"],["排程訊息可開始傳送","09:00 · NotBefore"]]
+    diagram: {
+      ja: ["NotBefore は配信できる最初の時刻を指定し、Tick は仕事の確認を促します。","予約受付","緊急配信","配信可能","毎分、期限を迎えた仕事を確認"],
+      en: ["NotBefore sets the earliest delivery time, while a Tick prompts the app to check for work.","Request accepted","Urgent delivery","Eligible for delivery","Check for due work every minute"],
+      es: ["NotBefore fija la hora mínima de entrega y Tick indica a la aplicación que revise las tareas.","Reserva","Envío urgente","Ya se puede enviar","Buscar tareas pendientes cada minuto"],
+      ko: ["NotBefore는 가장 이른 전달 시각을 정하고 Tick은 앱에 작업 확인을 요청해요.","예약 접수","긴급 메시지 전달","예약 메시지 전달 가능","매분 처리할 작업 확인"],
+      "zh-Hans": ["NotBefore 指定最早投递时间，Tick 提醒应用检查任务。","接受定时消息","投递紧急消息","定时消息可开始投递","每分钟检查到期任务"],
+      "zh-Hant": ["NotBefore 指定最早傳送時間，Tick 提醒應用程式檢查工作。","接受排程訊息","傳送緊急訊息","排程訊息可開始傳送","每分鐘檢查到期工作"]
     }
   }
 );

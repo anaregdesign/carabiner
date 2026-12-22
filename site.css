@@ -78,10 +78,10 @@ p { text-wrap:pretty }
 .clients>a { border-color:#f4c6b6 }
 .system a .object { width:3.65em; grid-row:1/3; margin:auto }
 .clients a .object { width:3em }
-.calls,.connections { display:grid; justify-items:center; color:#4272cb }
-.calls { width:55.54% }
-.calls .glyph,.connections .glyph { height:1.92em; width:1.92em; stroke-width:1.4 }
-.connections { color:#7950ca; position:relative; height:2.1em }
+.clients>.glyph { justify-self:center; color:#4272cb }
+.clients>.glyph:last-child { grid-column:3; color:#ce5429 }
+.clients>.glyph,.connections .glyph { height:1.92em; width:1.92em; stroke-width:1.4 }
+.connections { display:grid; justify-items:center; color:#7950ca; position:relative; height:2.1em }
 .host:has([data-count="2"])+.connections { --span:47% }
 .host:has([data-count="1"])+.connections:before { display:none }
 .host:has([data-count="2"])+.connections:after { top:34%; height:28% }
@@ -229,11 +229,6 @@ aside a { margin:14px 0 }
 .byline span:not(.badge) { border-left:1px solid var(--line); padding-left:18px }
 .reader h1 { font-size:clamp(32px,3.65vw,46px); line-height:1.38 }
 .reader .inline { margin:20px 0 0; color:var(--accent) }
-.sequence { list-style:none; display:grid; padding:26px 0; margin:22px 0; background:color-mix(in srgb,var(--tint),white 42%); border-radius:16px; grid-template-columns:repeat(3,minmax(0,1fr)) }
-.sequence li { display:grid; position:relative; text-align:center; padding:0 18px; gap:7px; align-content:center; font-size:16px; line-height:1.55 }
-.sequence small { font-size:14px; color:var(--text) }
-.sequence li+li:before { content:"→"; position:absolute; top:50%; transform:translate(-50%,-50%); left:0; color:var(--accent) }
-.sequence b { color:var(--accent); font:600 15px/1.6 ui-monospace,monospace }
 .further { border-top:1px solid var(--line); margin-top:48px; padding-top:26px; gap:16px; justify-content:space-between }
 .further a:last-child { text-align:right; font-weight:600; font-size:16px }
 .further small { display:block; color:var(--muted); font-weight:400 }
@@ -339,8 +334,6 @@ html:has(dialog[open]) { overflow:hidden }
   .lesson-list strong { font-size:16px }
   .switcher { gap:3px; margin-bottom:18px }
   .switcher :is(button,a) { padding:10px 11px; font-size:14px }
-  .sequence { grid-template-columns:100%; gap:25px; padding:18px }
-  .sequence li+li:before { content:"↓"; top:-13px; left:50% }
   .further a:last-child { font-size:14px }
   .back,.inline { font-size:14px }
   .flow-text { font-size:15px }
@@ -405,9 +398,8 @@ html:has(dialog[open]) { overflow:hidden }
   .services { padding:12px 0 }
   .system .services .object { width:clamp(57px,15vw,80px) }
   .layer-title .project-link .badge { width:26px; height:26px }
-  .calls .glyph,.connections .glyph { width:1.75em; height:1.75em }
+  .clients>.glyph,.connections .glyph { width:1.75em; height:1.75em }
   .clients { padding-inline:6% }
-  .calls { width:49.84% }
   .layer-title .project-link { gap:5px }
   .layer-title { padding:6px 10px }
   .system a .object { width:2.8em }
@@ -461,7 +453,6 @@ html:has(dialog[open]) { overflow:hidden }
   .shared .project-link { font-size:13px }
   .shared>span { font-size:12px }
   .clients { padding-inline:2% }
-  .calls { width:45.28% }
 }
 @media (max-width:360px) {
   .layer-title { padding-inline:8px }

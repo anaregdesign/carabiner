@@ -4,7 +4,7 @@ const guideCopy = {
     docs:"ドキュメント", home:"概要", projects:"プロジェクト", learn:"技術解説", labs:"実験室",
     search:"検索", prompt:"プロジェクトや技術を検索", empty:"該当する項目がありません。別の言葉で検索してください。", close:"閉じる",
     headline:["アプリケーションに","必要な機能を、","ひとつの基盤で"],
-    lead:"Carabiner の各 Replica で、全文検索、ドキュメント DB、Job Queue が CPU とメモリを共有します。どの Replica も同じ Hitch クラスタのディスクを使います。利用者の認証は Flint が担います。",
+    lead:"Carabiner の各 Replica で、全文検索、ドキュメント DB、Job Queue が CPU とメモリを共有します。保存先は共通の Hitch クラスタです。利用者の認証を担う Flint も、アプリと同じく Carabiner を使います。",
     diagram:["アプリ","認証","全文検索","ドキュメント DB","Job Queue","CPU・メモリを共有","ディスクを共有"],
     storage:["分散ストレージ","3台へのデータ複製を試す","Tarp のファイル管理"],
     scaling:{
@@ -36,7 +36,7 @@ const guideCopy = {
     docs:"Documentation", home:"Overview", projects:"Projects", learn:"Guides", labs:"Labs",
     search:"Search", prompt:"Search projects and concepts", empty:"No results. Try another term.", close:"Close",
     headline:["One platform for","the services your","application needs"],
-    lead:"Full-text search, a document database and a job queue share CPU and memory on each Carabiner replica. All replicas share disk space across the same Hitch cluster. Flint handles sign-in.",
+    lead:"Full-text search, a document database and a job queue share CPU and memory on each Carabiner replica. All replicas use the same Hitch cluster. Both the app and Flint, the sign-in service, use Carabiner.",
     diagram:["App","Sign-in","Full-text search","Document DB","Job queue","Shared CPU and memory","Shared disk space"],
     storage:["Distributed storage","Explore three replicas","How Tarp stores files"],
     scaling:{

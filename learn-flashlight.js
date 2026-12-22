@@ -40,13 +40,13 @@ window.lessons.push(
         "應用程式透過 ConnectRPC 呼叫 Get。Protobuf 定義請求與回應的型別。在 Go SDK 中，省略遮罩會傳回所有欄位。傳入空遮罩 sdk.DocumentMask{} 則只傳回鍵、建立時間和更新時間。"
       ]
     },
-    sequence: {
-      ja: [["Get の対象","tickets / 001"],["マスクで選ぶ項目","status"],["返された値","open"]],
-      en: [["Get document","tickets / 001"],["Select field","status"],["Returned value","open"]],
-      es: [["Documento solicitado con Get","tickets / 001"],["Campo seleccionado","status"],["Valor recibido","open"]],
-      ko: [["Get 대상","tickets / 001"],["선택한 필드","status"],["반환된 값","open"]],
-      "zh-Hans": [["Get 读取的文档","tickets / 001"],["指定字段","status"],["返回值","open"]],
-      "zh-Hant": [["Get 讀取的文件","tickets / 001"],["指定欄位","status"],["傳回值","open"]]
+    diagram: {
+      ja: ["status だけを指定すると、長い description を転送せずに済みます。", "保存された項目", "フィールドマスク", "返される項目"],
+      en: ["Selecting status leaves the long description out of the response.", "Stored fields", "Field mask", "Returned fields"],
+      es: ["Al seleccionar solo status, la respuesta omite la descripción larga.", "Campos guardados", "Máscara de campos", "Campos recibidos"],
+      ko: ["status만 선택하면 긴 description은 전송되지 않아요.", "저장된 필드", "필드 마스크", "반환된 필드"],
+      "zh-Hans": ["只选择 status，就无需传输很长的 description。", "已存字段", "字段掩码", "返回的字段"],
+      "zh-Hant": ["只選取 status，就不必傳送很長的 description。", "已儲存的欄位", "欄位遮罩", "傳回的欄位"]
     }
   },
   {
@@ -90,13 +90,13 @@ window.lessons.push(
         "Apply 會檢查指定的時間戳記是否與儲存的值完全相符。只要有一個條件不符，這次要求中的所有變更都不會生效。如果回應遺失，無法確定結果，請核對已儲存的資料，切勿重送要求。"
       ]
     },
-    sequence: {
-      ja: [["A が読んだ更新時刻","09:00"],["B の更新後","09:03"],["A の条件付き書き込み","ABORTED"]],
-      en: [["Update time read by A","09:00"],["After B’s update","09:03"],["A’s conditional write","ABORTED"]],
-      es: [["Hora que leyó A","09:00"],["Tras el cambio de B","09:03"],["Escritura condicional de A","ABORTED"]],
-      ko: [["A가 읽은 수정 시각","09:00"],["B가 수정한 뒤","09:03"],["A의 조건부 쓰기","ABORTED"]],
-      "zh-Hans": [["A 读到的更新时间","09:00"],["B 更新后","09:03"],["A 的条件写入","ABORTED"]],
-      "zh-Hant": [["A 讀到的更新時間","09:00"],["B 更新後","09:03"],["A 的條件寫入","ABORTED"]]
+    diagram: {
+      ja: ["A が指定した時刻と最新の更新時刻が違うため、B の変更が残ります。", "A が条件にした更新時刻", "B の書き込み後の更新時刻", "A の書き込みを拒否"],
+      en: ["A’s condition no longer matches the stored update time. B’s change is preserved.", "Time read and submitted by A", "Stored time after B’s update", "A’s write rejected"],
+      es: ["La hora que envía A ya no coincide con la guardada. Se conserva el cambio de B.", "Hora que A leyó y envió", "Hora guardada tras el cambio de B", "Se rechaza la escritura de A"],
+      ko: ["A가 지정한 시각과 최신 수정 시각이 달라서 B의 변경이 유지돼요.", "A가 읽고 지정한 시각", "B가 변경한 후의 수정 시각", "A의 쓰기 거부"],
+      "zh-Hans": ["A 指定的时间与最新更新时间不同，因此保留 B 的修改。", "A 读取并指定的时间", "B 修改后的更新时间", "拒绝 A 的写入"],
+      "zh-Hant": ["A 指定的時間與最新更新時間不同，因此保留 B 的修改。", "A 讀取並指定的時間", "B 修改後的更新時間", "拒絕 A 的寫入"]
     }
   },
   {
@@ -140,13 +140,13 @@ window.lessons.push(
         "在 status 欄位的非同步索引 by_status 上啟用計數。Worker 收到變更通知後，重新讀取原始文件，更新索引和總數。呼叫 Count 時，要依索引順序傳入每個欄位的值。這裡只需傳入 open。"
       ]
     },
-    sequence: {
-      ja: [["更新前の Count","open → 2"],["更新直後の Get","001 → closed"],["集計後の Count","open → 1"]],
-      en: [["Count before the write","open → 2"],["Get after the write","001 → closed"],["Count after catch-up","open → 1"]],
-      es: [["Count antes del cambio","open → 2"],["Get tras el cambio","001 → closed"],["Count actualizado","open → 1"]],
-      ko: [["변경 전 Count","open → 2"],["변경 직후 Get","001 → closed"],["집계 후 Count","open → 1"]],
-      "zh-Hans": [["更新前的 Count","open → 2"],["更新后的 Get","001 → closed"],["统计更新后的 Count","open → 1"]],
-      "zh-Hant": [["更新前的 Count","open → 2"],["更新後的 Get","001 → closed"],["統計更新後的 Count","open → 1"]]
+    diagram: {
+      ja: ["001 が closed に変わった直後は、Count にまだ 001 が含まれることがあります。", "時点", "更新前", "更新直後", "集計後"],
+      en: ["Just after 001 changes to closed, Count may still include it among the open tickets.", "When", "Before the write", "Just after the write", "After catch-up"],
+      es: ["Justo después de cerrar el ticket 001, Count aún puede incluirlo entre los abiertos.", "Etapa", "Antes", "Tras el cambio", "Tras el recuento"],
+      ko: ["001이 closed로 바뀐 직후에는 Count에 아직 001이 포함될 수 있어요.", "시점", "변경 전", "변경 직후", "집계 후"],
+      "zh-Hans": ["001 刚改为 closed 时，Count 可能仍将它计入 open 的数量。", "时间点", "更新前", "刚更新", "统计更新后"],
+      "zh-Hant": ["001 剛改為 closed 時，Count 可能仍將它計入 open 的數量。", "時間點", "更新前", "剛更新", "統計更新後"]
     }
   },
   {
@@ -191,13 +191,13 @@ window.lessons.push(
         "每次要求指定一個 Namespace。選擇 alpha 時，Flashlight 使用 Hitch 中名為 flashlight.alpha 的 Keyspace。一次 Apply 的所有變更都在這個 Keyspace 內完成。獲准呼叫 Document API 的服務可以存取所有已註冊的 Namespace，因此必須在呼叫前檢查使用者權限。"
       ]
     },
-    sequence: {
-      ja: [["別々の Namespace","alpha · beta"],["同じ Collection 名","tickets"],["同じ ID","001"]],
-      en: [["Different Namespaces","alpha · beta"],["Same collection name","tickets"],["Same ID","001"]],
-      es: [["Namespaces distintos","alpha · beta"],["Mismo nombre de colección","tickets"],["Mismo ID","001"]],
-      ko: [["서로 다른 Namespace","alpha · beta"],["같은 컬렉션 이름","tickets"],["같은 ID","001"]],
-      "zh-Hans": [["不同的 Namespace","alpha · beta"],["相同集合名","tickets"],["相同 ID","001"]],
-      "zh-Hant": [["不同的 Namespace","alpha · beta"],["相同集合名稱","tickets"],["相同 ID","001"]]
+    diagram: {
+      ja: ["alpha の 001 だけを更新しても、別の Keyspace にある beta の 001 は変わりません。", "更新した文書", "変更なし"],
+      en: ["Updating 001 in alpha leaves 001 in beta unchanged because they occupy different Keyspaces.", "Updated document", "Unchanged"],
+      es: ["Al modificar 001 en alpha, el documento 001 de beta no cambia porque está en otro Keyspace.", "Documento actualizado", "Sin cambios"],
+      ko: ["alpha의 001을 수정해도 다른 Keyspace에 있는 beta의 001은 바뀌지 않아요.", "수정한 문서", "변경 없음"],
+      "zh-Hans": ["更新 alpha 的 001 不会改变 beta 的 001，因为它们位于不同的 Keyspace。", "已更新的文档", "未更改"],
+      "zh-Hant": ["更新 alpha 的 001 不會改變 beta 的 001，因為兩者位於不同的 Keyspace。", "已更新的文件", "未變更"]
     }
   }
 );

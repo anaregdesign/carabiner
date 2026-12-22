@@ -40,13 +40,13 @@ window.lessons.push(
         "使用 WebAuthn 時，Flint 每次都會產生一個新的隨機值（challenge），再用已註冊的公開金鑰驗證回應的簽章。Flint 在同一筆交易中建立工作階段並將這個值標記為已用，避免先前的回應被重複使用。"
       ]
     },
-    sequence: {
-      ja: [["Flint","challenge を発行"], ["端末","本人確認と署名"], ["Flint","署名を検証"]],
-      en: [["Flint","Issue challenge"], ["Device","Verify user and sign"], ["Flint","Verify signature"]],
-      es: [["Flint","Genera el desafío"], ["Dispositivo","Verifica y firma"], ["Flint","Verifica la firma"]],
-      ko: [["Flint","챌린지 발급"], ["기기","본인 확인 및 서명"], ["Flint","서명 검증"]],
-      "zh-Hans": [["Flint","生成质询值"], ["设备","验证用户并签名"], ["Flint","验证签名"]],
-      "zh-Hant": [["Flint","產生隨機值"], ["裝置","驗證使用者並簽署"], ["Flint","驗證簽章"]]
+    diagram: {
+      ja: ["指紋は端末内で照合し、Flint には署名付きの応答を返します。","端末","指紋を照合して署名","公開鍵で署名を検証","毎回新しい challenge","署名付きの応答"],
+      en: ["Your device checks your fingerprint locally and sends Flint a signed response.","Device","Check fingerprint and sign","Verify the signature with the public key","Fresh challenge","Signed response"],
+      es: ["La huella se queda en tu dispositivo y Flint recibe una respuesta firmada.","Dispositivo","Comprueba la huella y firma","Verifica la firma con la clave pública","Nuevo desafío","Respuesta firmada"],
+      ko: ["지문은 기기에서만 확인하고 Flint에는 서명된 응답을 보내요.","기기","지문 확인 후 서명","공개 키로 서명 검증","새 챌린지","서명된 응답"],
+      "zh-Hans": ["指纹留在设备上，Flint 收到的是带签名的响应。","设备","核对指纹并签名","用公钥验证签名","新的质询值","带签名的响应"],
+      "zh-Hant": ["指紋留在裝置上，Flint 收到的是附有簽章的回應。","裝置","核對指紋並簽署","用公開金鑰驗證簽章","新的隨機值","附有簽章的回應"]
     }
   },
   {
@@ -90,13 +90,13 @@ window.lessons.push(
         "使用 OpenID Connect（OIDC）時，應用程式從驗證過的 ID 權杖中取出核發者（iss）和使用者識別碼（sub），用兩者的組合查詢應用程式內的帳號。電子郵件地址可能會變，切勿只因地址相同就連結兩個帳號。"
       ]
     },
-    sequence: {
-      ja: [["Flint で認証","ID token"], ["アプリが照合","iss + sub"], ["アプリが許可","閲覧のみ"]],
-      en: [["Flint sign-in","ID token"], ["App lookup","iss + sub"], ["App permissions","Read only"]],
-      es: [["Acceso con Flint","Token de identidad"], ["Consulta de la aplicación","iss + sub"], ["Permisos","Solo lectura"]],
-      ko: [["Flint 인증","ID 토큰"], ["앱의 계정 조회","iss + sub"], ["앱에서 허용한 작업","읽기 전용"]],
-      "zh-Hans": [["Flint 认证","ID 令牌"], ["应用查找账号","iss + sub"], ["应用授予的权限","只读"]],
-      "zh-Hant": [["Flint 驗證","ID 權杖"], ["應用程式查詢帳號","iss + sub"], ["應用程式授予的權限","唯讀"]]
+    diagram: {
+      ja: ["アプリが ID token を検証し、iss と sub で特定した会員の権限を確認します。","Flint で認証","ID token","アプリで認可","記事を読む","変更を保存","許可","拒否"],
+      en: ["The app verifies the ID token and uses iss and sub to look up the member’s permissions.","Flint authenticates","ID token","The app authorizes","Read article","Save changes","Allowed","Denied"],
+      es: ["La aplicación verifica el token de identidad y usa iss y sub para consultar los permisos de la cuenta.","Flint autentica","Token de identidad","La aplicación autoriza","Leer el artículo","Guardar cambios","Permitido","Denegado"],
+      ko: ["앱이 ID 토큰을 검증하고 iss와 sub로 회원을 찾아 권한을 확인해요.","Flint 인증","ID 토큰","앱의 인가","글 읽기","변경 사항 저장","허용","거부"],
+      "zh-Hans": ["应用验证 ID 令牌，再用 iss 和 sub 查找账号并检查权限。","Flint 认证","ID 令牌","应用授权","阅读文章","保存修改","允许","拒绝"],
+      "zh-Hant": ["應用程式驗證 ID 權杖，再用 iss 和 sub 查詢帳號並檢查權限。","Flint 驗證身分","ID 權杖","應用程式授權","閱讀文章","儲存修改","允許","拒絕"]
     }
   },
   {
@@ -140,13 +140,13 @@ window.lessons.push(
         "這種設計稱為交易式寄件匣（transactional outbox）。Flashlight 的一次 Apply 同時提交註冊申請和寄信工作。郵件稍後才會寄出，如果寄送結果遺失，重試可能讓你收到兩封相同的郵件。確認連結只能使用一次。"
       ]
     },
-    sequence: {
-      ja: [["Flashlight · Apply","登録申請と送信予定"], ["Whistle · Tick","Worker が仕事を探す"], ["Whistle · Push","Worker が確認して送信"]],
-      en: [["Flashlight · Apply","Signup + mail task"], ["Whistle · Tick","Worker finds task"], ["Whistle · Push","Worker checks and sends"]],
-      es: [["Flashlight · Apply","Solicitud y tarea"], ["Whistle · Tick","El Worker busca la tarea"], ["Whistle · Push","El Worker verifica y envía"]],
-      ko: [["Flashlight · Apply","가입 신청과 발송 작업"], ["Whistle · Tick","Worker가 작업 검색"], ["Whistle · Push","Worker가 확인 후 발송"]],
-      "zh-Hans": [["Flashlight · Apply","注册申请和发信任务"], ["Whistle · Tick","Worker 查找任务"], ["Whistle · Push","Worker 核对后发送"]],
-      "zh-Hant": [["Flashlight · Apply","註冊申請和寄信工作"], ["Whistle · Tick","Worker 尋找工作"], ["Whistle · Push","Worker 核對後寄出"]]
+    diagram: {
+      ja: ["登録申請と送信予定が一緒に残るので、後から Worker が送信を続けられます。","1回の Apply","登録申請","確認メールの送信予定","保存直後に Flint Server が停止","期限を迎えた仕事を探し、参照情報を Whistle に渡す","送信条件を確認してメールを送る"],
+      en: ["Saving both records together lets a Worker pick up the mail task after a crash.","One Apply","Signup request","Confirmation email task","Flint Server stops after saving","Find due tasks and publish references to Whistle","Check eligibility and send the email"],
+      es: ["Al guardar ambos registros juntos, el Worker puede retomar el envío después del fallo.","Una sola llamada a Apply","Solicitud de registro","Tarea de enviar el correo","Flint Server se detiene tras guardar","Busca las tareas listas y publica sus referencias en Whistle","Verifica las condiciones y envía el correo"],
+      ko: ["가입 신청과 발송 작업을 함께 저장해 두면 서버가 멈춰도 Worker가 이어서 처리할 수 있어요.","Apply 한 번","가입 신청","확인 메일 발송 작업","저장 직후 Flint Server 중단","처리할 때가 된 작업의 참조 정보를 Whistle에 전달","발송 조건을 확인하고 메일 발송"],
+      "zh-Hans": ["注册申请和发信任务一起保存，即使服务器停止，Worker 也能继续处理。","一次 Apply","注册申请","发送确认邮件的任务","Flint Server 保存后立即停止","找出到期任务，把任务引用发给 Whistle","核对发送条件并发信"],
+      "zh-Hant": ["註冊申請和寄信工作一起儲存，即使伺服器停止，Worker 也能繼續處理。","一次 Apply","註冊申請","寄送確認信的工作","Flint Server 儲存後立即停止","找出到期的工作，將參照資訊傳給 Whistle","核對寄送條件並寄信"]
     }
   }
 );

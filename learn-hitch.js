@@ -40,13 +40,13 @@ window.lessons.push(
         "Hitch SDK 的 OpenSnapshot 可以為一個 Keyspace 固定讀取時間點，有效期限最長為 60 秒。Flashlight 的 List 和 Query 不會跨頁共用快照，後面的頁面可能顯示新的變更。"
       ]
     },
-    sequence: {
-      ja: [["スナップショットを開く","K1 = v1"], ["別の処理が更新","K1 = v2"], ["同じスナップショットで読む","K1 = v1"]],
-      en: [["Open snapshot","K1 = v1"], ["Another client writes","K1 = v2"], ["Read same snapshot","K1 = v1"]],
-      es: [["Abrir instantánea","K1 = v1"], ["Otro cliente escribe","K1 = v2"], ["Leer la misma instantánea","K1 = v1"]],
-      ko: [["스냅샷 열기","K1 = v1"], ["다른 클라이언트의 쓰기","K1 = v2"], ["같은 스냅샷 읽기","K1 = v1"]],
-      "zh-Hans": [["打开快照","K1 = v1"], ["其他客户端写入","K1 = v2"], ["读取同一份快照","K1 = v1"]],
-      "zh-Hant": [["開啟快照","K1 = v1"], ["其他用戶端寫入","K1 = v2"], ["讀取同一份快照","K1 = v1"]]
+    diagram: {
+      ja: ["K1 の最新の値は v2 ですが、開いていたスナップショットでは引き続き v1 を読めます。", "開いたとき", "更新後", "最新の値", "同じスナップショット"],
+      en: ["K1 now holds v2, but the open snapshot still reads v1.", "When opened", "After the write", "Latest value", "Same snapshot"],
+      es: ["K1 ya vale v2, pero la instantánea sigue mostrando v1.", "Al abrir la instantánea", "Tras el cambio", "Valor actual", "Misma instantánea"],
+      ko: ["K1의 최신 값은 v2지만 열어 둔 스냅샷에서는 여전히 v1을 읽어요.", "열었을 때", "변경 후", "최신 값", "같은 스냅샷"],
+      "zh-Hans": ["K1 的最新值已变为 v2，但从原来的快照中读到的仍是 v1。", "打开快照时", "更新后", "最新值", "同一份快照"],
+      "zh-Hant": ["K1 的最新值已變為 v2，但從原來的快照中讀到的仍是 v1。", "開啟快照時", "更新後", "最新值", "同一份快照"]
     }
   },
   {
@@ -90,13 +90,13 @@ window.lessons.push(
         "準備完成後仍可取消交易。持有交易主鍵的分片記錄最終決定。即使另一個分片還在套用變更，讀取時也能查到這個決定。"
       ]
     },
-    sequence: {
-      ja: [["shard A が準備","K1 = 10"], ["shard B が準備","K2 = 20"], ["まとめて確定","K1 + K2"]],
-      en: [["Shard A prepares","K1 = 10"], ["Shard B prepares","K2 = 20"], ["Commit together","K1 + K2"]],
-      es: [["Preparar en A","K1 = 10"], ["Preparar en B","K2 = 20"], ["Confirmar juntos","K1 + K2"]],
-      ko: [["샤드 A 준비","K1 = 10"], ["샤드 B 준비","K2 = 20"], ["함께 확정","K1 + K2"]],
-      "zh-Hans": [["分片 A 准备","K1 = 10"], ["分片 B 准备","K2 = 20"], ["一起提交","K1 + K2"]],
-      "zh-Hant": [["分片 A 準備","K1 = 10"], ["分片 B 準備","K2 = 20"], ["一起提交","K1 + K2"]]
+    diagram: {
+      ja: ["両方の shard が準備を終えてから、2つの変更をまとめて確定します。", "shard A が準備", "shard B が準備", "K1 と K2 をまとめて確定"],
+      en: ["Both shards must be ready before one decision can commit both changes.", "Shard A prepares", "Shard B prepares", "Commit K1 and K2 together"],
+      es: ["Una sola decisión confirma los dos cambios cuando ambos fragmentos están listos.", "El fragmento A se prepara", "El fragmento B se prepara", "Confirmar K1 y K2 juntos"],
+      ko: ["두 샤드가 모두 준비되면 한 번의 결정으로 두 변경을 확정해요.", "샤드 A 준비", "샤드 B 준비", "K1과 K2를 함께 확정"],
+      "zh-Hans": ["两个分片都准备好后，才能统一决定提交两项修改。", "分片 A 准备", "分片 B 准备", "一起提交 K1 和 K2"],
+      "zh-Hant": ["兩個分片都準備好後，才能統一決定提交兩項變更。", "分片 A 準備", "分片 B 準備", "一起提交 K1 和 K2"]
     }
   },
   {
@@ -140,13 +140,13 @@ window.lessons.push(
         "一台伺服器的日誌無法證明變更已經提交。在三台伺服器組成的 Raft 群組中，至少需要兩台同意。提交並在記憶體中生效後，Hitch 就能回覆成功，Tarp 可以稍後更新檔案。"
       ]
     },
-    sequence: {
-      ja: [["100 · Tarp に反映済み","K1 = v1"], ["101 · 確定済みを再生","K1 = v2"], ["102 · 未確定のため保留","K1 = v2"]],
-      en: [["100 · Already in Tarp","K1 = v1"], ["101 · Replay commit","K1 = v2"], ["102 · Still pending","K1 = v2"]],
-      es: [["100 · Ya en Tarp","K1 = v1"], ["101 · Aplicar cambio","K1 = v2"], ["102 · Sin confirmar","K1 = v2"]],
-      ko: [["100 · Tarp에 반영됨","K1 = v1"], ["101 · 확정된 변경 재적용","K1 = v2"], ["102 · 미확정으로 보류","K1 = v2"]],
-      "zh-Hans": [["100 · 已写入 Tarp","K1 = v1"], ["101 · 重放已提交的修改","K1 = v2"], ["102 · 尚未提交，暂缓","K1 = v2"]],
-      "zh-Hant": [["100 · 已寫入 Tarp","K1 = v1"], ["101 · 重播已提交的變更","K1 = v2"], ["102 · 尚未提交，暫緩","K1 = v2"]]
+    diagram: {
+      ja: ["Hitch は確定済みの記録 101 だけを再生し、K1 を v2 に戻します。", "Tarp に反映済み", "確定済み", "未確定", "再生", "再起動後"],
+      en: ["Hitch replays only the committed entry 101, restoring K1 to v2.", "In Tarp", "Committed", "Pending", "Replay", "After restart"],
+      es: ["Hitch solo vuelve a aplicar la entrada confirmada 101 y restaura K1 a v2.", "En Tarp", "Confirmada", "Pendiente", "Reaplicar", "Al reiniciar"],
+      ko: ["Hitch는 확정된 101번 기록만 다시 적용해 K1을 v2로 복구해요.", "Tarp에 반영됨", "확정", "미확정", "재적용", "재시작 후"],
+      "zh-Hans": ["Hitch 只重放已提交的第 101 条记录，将 K1 恢复为 v2。", "已写入 Tarp", "已提交", "未提交", "重放", "重启后"],
+      "zh-Hant": ["Hitch 只重播已提交的第 101 筆紀錄，將 K1 還原為 v2。", "已寫入 Tarp", "已提交", "未提交", "重播", "重新啟動後"]
     }
   }
 );

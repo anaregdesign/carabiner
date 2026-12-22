@@ -1,0 +1,151 @@
+/* Article diagrams use live text. Only the connectors and marks are decorative. */
+.lesson-diagram { margin:24px 0; border:1px solid var(--line); border-radius:16px; font-size:14px; line-height:1.5; --tone:color-mix(in srgb,var(--accent) 80%,var(--ink)) }
+.sketch { container-type:inline-size; padding:24px; background:radial-gradient(#dbe4f1 .8px,transparent 1px) center/15px 15px #f7faff; border-radius:16px 16px 0 0 }
+.lesson-diagram figcaption { padding:15px 24px; border-top:1px solid var(--line); line-height:1.7; color:var(--text); font-size:15px; text-wrap:pretty }
+.lesson-diagram code { font:600 1em/1.5 ui-monospace,SFMono-Regular,Consolas,monospace }
+.lesson-diagram small,.dg-note { color:var(--text); font-size:13px }
+.dg-node { padding:10px 12px; border-radius:10px; border:1px solid #c8d5e7; background:white }
+.dg-focus { color:var(--tone); border-color:var(--accent); background:var(--tint) }
+@media (max-width:580px) {
+  .lesson-diagram { font-size:13px }
+  .sketch { padding:18px 12px }
+  .lesson-diagram figcaption { padding:12px 16px; font-size:14px }
+}
+
+/* The two workloads feed a single pool, with no fixed quota per service. */
+.pool-tasks,.ns-pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; text-align:center }
+.pool-tasks>div { position:relative; margin-bottom:22px; color:var(--text) }
+.pool-tasks>div:after { content:""; position:absolute; top:100%; height:24px; left:50%; border-left:2px solid var(--accent) }
+.pool-tasks strong,.ns-lane strong,.ns-base,.term-document strong,.write-test strong { display:flex; justify-content:center; align-items:center; gap:7px; color:var(--ink) }
+.pool-tasks strong { margin-bottom:4px }
+.pool-tasks .glyph,.ns-lane .glyph,.term-document .glyph { color:var(--accent) }
+.pool-slots { text-align:center; padding:15px 3% }
+.slot-groups { display:grid; grid-template-columns:3fr 1fr; gap:6px; margin-top:10px }
+.slot-strip { display:flex; gap:6px; margin-bottom:7px }
+.slot-strip i { flex:1; height:clamp(24px,6cqw,40px); border:2px dashed #8395b2; border-radius:6px }
+.slot-groups>div:first-child { color:var(--accent) }
+.slot-groups>div:first-child i { background:var(--accent); border-style:solid; border-color:var(--accent) }
+
+/* One Namespace branches to three products. The Keyspaces share one Hitch enclosure. */
+.ns-input { margin:auto; width:fit-content; font-weight:600 }
+.ns-input code,.term-document mark { border-radius:5px; padding:3px 8px; background:var(--tint); color:var(--tone); margin-left:5px }
+.ns-branches { display:grid; grid-template-columns:repeat(3,1fr); position:relative; padding-top:32px }
+.ns-branches:before,.ns-branches:after { content:""; position:absolute; border:solid #7997ce; border-width:2px 2px 0; top:14px; height:14px; inset-inline:calc(100% / 6); border-radius:8px 8px 0 0 }
+.ns-branches:after { top:0; height:28px; left:50%; border-width:0 0 0 2px; border-radius:0 }
+.ns-lane { display:flex; flex-direction:column; align-items:center }
+.ns-lane strong { font-size:15px }
+.ns-lane>.glyph { height:24px; margin:3px 0 }
+.ns-key,.ns-base { width:100%; text-align:center; padding:12px 4px; border:1px solid #c4b3ed }
+.ns-key { flex:1; background:white; border-width:1px 0 0 }
+:where(.ns-lane:first-child) .ns-key { border-left-width:1px; border-radius:10px 0 0 }
+:where(.ns-lane:last-child) .ns-key { border-right-width:1px; border-radius:0 10px 0 0 }
+:where(.ns-lane+.ns-lane) .ns-key { border-left:1px dashed #c4b3ed }
+.ns-key code { font-size:clamp(13px,2.2cqw,16px) }
+.ns-key b { color:var(--accent) }
+.ns-key small { display:block; margin-top:4px }
+.ns-base { background:#f0ebff; color:#523097; border-radius:0 0 10px 10px; font-weight:650; padding:9px }
+
+@container (width < 515px) {
+  .pool-tasks { gap:8px }
+  .pool-tasks .dg-node { padding-inline:4px }
+  .pool-tasks strong { flex-direction:column; gap:4px }
+  .slot-groups,.slot-strip { gap:3px }
+  .slot-groups b { font-size:12px }
+  .ns-branches { display:block; padding-top:16px; margin:0 0 0 15px }
+  .ns-branches:before { top:0; left:-15px; right:calc(50% + 7.5px); height:8px; border-width:0 2px 2px 0; border-radius:0 0 6px }
+  .ns-branches:after { display:none }
+  .ns-lane { position:relative; display:block; text-align:center; border:1px solid #c4b3ed; border-bottom:none; background:white; padding:10px }
+  .ns-lane:first-child { border-radius:10px 10px 0 0 }
+  .ns-lane>.glyph { display:none }
+  .ns-lane .ns-key { padding:3px 0 0; border:none }
+  .ns-lane:after { content:""; position:absolute; left:-16px; top:50%; width:15px; border-top:2px solid #7997ce }
+  .ns-lane:before { content:""; position:absolute; left:-16px; bottom:50%; height:calc(100% + 1px); border-left:2px solid #7997ce }
+  .ns-lane:first-child:before { height:calc(50% + 9px) }
+  .ns-base { width:auto; margin-left:15px }
+  .ns-key small { margin:0 }
+}
+
+/* Match one query against two distinct fields in the same document. */
+.term-match { display:grid; grid-template-columns:32% 1fr; align-items:center; gap:16px }
+.term-document { display:grid; gap:6px }
+.term-document strong { margin-bottom:4px; font-size:16px }
+.term-document .dg-node,.match-rule { display:flex; gap:8px; justify-content:space-between; align-items:center }
+.term-document mark { font-weight:650; font-size:15px }
+.match-rule { padding:12px 5px }
+.match-rule+.match-rule { border-top:1px solid var(--line) }
+.match-rule code { min-width:7ch }
+.match-rule span { flex:1; color:var(--text) }
+.match-rule b { color:#006653 }
+.match-rule:last-child b,.write-test strong:last-child { color:#a23722 }
+@container (width < 600px) {
+  .term-match { grid-template-columns:1fr; gap:10px }
+  .term-document { grid-template-columns:1fr 1fr }
+  .term-document strong { grid-column:1/-1 }
+  .term-document .dg-node { flex-direction:column; gap:5px; padding:6px }
+  .term-document mark { margin:0 }
+  .match-rule { display:grid; grid-template-columns:1fr auto; gap:1px 8px; padding:6px 0 }
+  .match-rule span { grid-row:2; grid-column:1/-1 }
+}
+
+/* A vertical line ties each event to the two values observed at that point. */
+.change-timeline { border-spacing:0; width:100%; background:white; border:1px solid #c8d5e7; border-radius:10px; table-layout:fixed; text-align:center }
+.change-timeline :is(th,td) { padding:11px 6px; text-wrap:balance }
+.change-timeline thead { color:var(--tone); background:var(--tint) }
+.change-timeline thead th:first-child { border-radius:10px 0 0 }
+.change-timeline thead th:last-child { border-radius:0 10px 0 0 }
+.change-timeline th:first-child { text-align:left; padding-left:36px; width:36% }
+.change-timeline td { border-left:1px solid var(--line) }
+.change-timeline tr+tr td { border-top:1px solid var(--line) }
+.change-timeline tbody th { position:relative; font-weight:500 }
+.change-timeline tbody th:before,.change-timeline tbody th:after { position:absolute; content:""; left:17px; top:0; height:100%; width:2px; background:#b2c4e3 }
+.change-timeline tbody tr:first-child th:before { top:50%; height:50% }
+.change-timeline tbody tr:last-child th:before { height:50% }
+.change-timeline tbody th:after { height:8px; width:8px; left:12px; top:calc(50% - 6px); border-radius:50%; border:2px solid white; background:var(--accent) }
+.change-timeline small { display:block; color:#9d3a22; margin-top:3px }
+.lagging { display:inline-block; border-radius:6px; padding:3px 8px; border:1px dashed #b36b00; background:#fff6d7; color:#854600 }
+.count-dots,.count-dots span { display:inline-flex; align-items:center; gap:5px }
+.count-dots span { width:25px }
+.count-dots i { width:10px; height:10px; border-radius:50%; background:currentColor }
+@container (width < 460px) {
+  .change-timeline :is(th,td) { padding:9px 3px }
+  .change-timeline th:first-child { width:34%; padding-left:18px }
+  .change-timeline tbody th:before { left:8px }
+  .change-timeline tbody th:after { left:3px }
+  .change-timeline code,.change-timeline small span { display:block }
+  .lagging { padding:2px 4px }
+  .change-timeline thead { font-size:12px }
+  .change-timeline small { font-size:12px }
+}
+
+/* Document fields, a precondition check and two independent Namespace trees. */
+.mask-filter { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:20px; text-align:center }
+.mask-filter>div,.write-test .dg-node { display:grid; align-items:center; justify-items:center; gap:6px }
+.mask-filter .dg-node code { padding:6px; width:100%; border-radius:6px }
+.mask-filter .dg-node code:last-child:not(.dg-focus) { background:var(--light); color:var(--muted) }
+.mask-field { color:var(--text) }
+.mask-field code,.mask-field .glyph { color:var(--accent) }
+.mask-field .glyph { width:28px; height:28px }
+.write-test { display:grid; grid-template-columns:1fr auto 1fr; gap:15px; text-align:center }
+.write-test strong { grid-column:1/-1; flex-wrap:wrap }
+.write-test .dg-node code,.write-test>b { font-size:22px; color:var(--tone) }
+.write-test>b { align-self:center }
+.write-test strong:last-child { gap:6px }
+.write-test strong:last-child code { background:#ffece7; padding:3px 6px; border-radius:5px }
+.ns-pair>div { padding:15px }
+.ns-pair small { display:block; margin-top:12px }
+.ns-pair code { display:inline-block }
+.ns-pair strong code { color:var(--accent); font-size:16px }
+.document-path { background:var(--light); padding:12px; border-radius:8px; margin-top:10px }
+.document-path b { display:block }
+.document-path>div { margin-top:8px }
+@container (width < 555px) {
+  .mask-filter,.ns-pair { grid-template-columns:1fr; gap:10px }
+  .mask-filter .mask-field { display:flex; justify-content:center; gap:10px }
+  .mask-field .glyph { transform:rotate(90deg) }
+  .write-test { gap:12px 6px }
+  .write-test .dg-node { align-content:space-between; padding:8px 4px }
+  .ns-pair>div,.document-path { padding:8px }
+  .document-path { margin-top:6px }
+  .document-path b { display:inline-block; margin-left:10px }
+  .ns-pair small { margin-top:6px }
+}

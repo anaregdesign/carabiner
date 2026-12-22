@@ -2,7 +2,7 @@
 
 [Open the guide](https://anaregdesign.github.io/carabiner/) · [日本語](https://anaregdesign.github.io/carabiner/?lang=ja) · [English](https://anaregdesign.github.io/carabiner/?lang=en) · [Español](https://anaregdesign.github.io/carabiner/?lang=es) · [한국어](https://anaregdesign.github.io/carabiner/?lang=ko) · [简体中文](https://anaregdesign.github.io/carabiner/?lang=zh-Hans) · [繁體中文](https://anaregdesign.github.io/carabiner/?lang=zh-Hant)
 
-Carabiner runs Searchlight, Flashlight and Whistle together. They share compute in one process and disk space across the Stores of a distributed Hitch cluster. Flint authenticates users. The application decides what each user can do.
+Carabiner runs Searchlight, Flashlight and Whistle together. They share compute in one process and disk space across the Stores of a distributed Hitch cluster. Both the application and Flint use Carabiner. Flint authenticates users. The application decides what each user can do.
 
 In the opening diagram, change the number of Carabiner replicas and Hitch Stores independently. Open the [scaling lab](https://anaregdesign.github.io/carabiner/?lab=overview&compute=2&storage=5#scale) to see how requests and stored data are distributed. The example keeps three copies per data range.
 
@@ -21,6 +21,7 @@ Open [the local site](http://127.0.0.1:8000/). Check the architecture views, pro
 * `index.html` sets script order. Keep lesson files after `guide.js` and before the project translations.
 * `site.js`, `illustration.js` and `site.css` render the diagrams, navigation and articles.
 * `projects*.js` supplies localized page copy. Each `learn-*.js` contributes lessons with stable IDs, six translations and a link to a specification.
+* Each article has a renderer in `diagrams.js`, `diagrams-delivery.js` or `diagrams-storage.js` keyed by lesson ID. In each locale, put the caption first in the lesson’s `diagram` array, followed by the labels in the order the renderer takes them. Check the example with the longest labels at phone width.
 * `lab.js` composes the four lab groups. The simulations run locally in the browser.
 
 ## Source

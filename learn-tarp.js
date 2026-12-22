@@ -4,13 +4,13 @@ window.lessons.push(
   "layer": 2,
   "term": "B+ tree",
   "source": "https://github.com/anaregdesign/tarp/blob/v0.26.1/docs/format.md#private-btree-files",
-  "sequence": {
-    "ja": [["キーの範囲","K1 – K3"],["索引で見つけたキー","K2"],["ファイルと先頭からの位置","F3 + 128 B"]],
-    "en": [["Key range","K1 – K3"],["Key in leaf","K2"],["File and offset","F3 + 128 B"]],
-    "es": [["Rango de claves","K1 – K3"],["Clave en la hoja","K2"],["Archivo y posición","F3 + 128 B"]],
-    "ko": [["키 범위","K1 – K3"],["잎의 키","K2"],["파일과 위치","F3 + 128 B"]],
-    "zh-Hans": [["键的范围","K1 – K3"],["叶节点中的键","K2"],["文件与偏移量","F3 + 128 B"]],
-    "zh-Hant": [["鍵的範圍","K1 – K3"],["葉節點中的鍵","K2"],["檔案與位移量","F3 + 128 B"]]
+  "diagram": {
+    "ja": ["葉の K2 が指すのは、ファイル F3 の先頭から 128 バイト先です。", "K2 を検索", "範囲", "葉のキー", "保存先"],
+    "en": ["The leaf entry for K2 points 128 bytes into file F3.", "Find K2", "Ranges", "Leaves", "Address"],
+    "es": ["La entrada de K2 en la hoja apunta a 128 bytes del inicio del archivo F3.", "Buscar K2", "Rangos", "Hojas", "Posición"],
+    "ko": ["리프의 K2는 파일 F3의 시작점에서 128바이트 떨어진 위치를 가리켜요.", "K2 찾기", "키 범위", "리프", "저장 위치"],
+    "zh-Hans": ["叶子页中的 K2 指向距文件 F3 开头 128 字节的位置。", "查找 K2", "键范围", "叶子页", "存储位置"],
+    "zh-Hant": ["葉節點中的 K2 指向距離檔案 F3 開頭 128 位元組的位置。", "查找 K2", "鍵範圍", "葉節點", "儲存位置"]
   },
   "copy": {
     "ja": [
@@ -56,13 +56,13 @@ window.lessons.push(
   "layer": 2,
   "term": "Incremental compaction",
   "source": "https://github.com/anaregdesign/tarp/blob/v0.26.1/docs/durability.md#maintenance-capacity-and-backup",
-  "sequence": {
-    "ja": [["古いファイル","F1 · K1 (v1), K2"],["必要な記録を移す","K2 · F1 → F2"],["索引の参照先を変更","K2 → F2"]],
-    "en": [["Old file","F1 · K1 (v1), K2"],["Move the current record","K2 · F1 → F2"],["Update the index","K2 → F2"]],
-    "es": [["Archivo antiguo","F1 · K1 (v1), K2"],["Mover el registro vigente","K2 · F1 → F2"],["Actualizar el índice","K2 → F2"]],
-    "ko": [["이전 파일","F1 · K1 (v1), K2"],["유효한 기록 이동","K2 · F1 → F2"],["색인의 위치 갱신","K2 → F2"]],
-    "zh-Hans": [["旧文件","F1 · K1 (v1), K2"],["移走有效记录","K2 · F1 → F2"],["更新索引指向","K2 → F2"]],
-    "zh-Hant": [["舊檔案","F1 · K1 (v1), K2"],["移動有效記錄","K2 · F1 → F2"],["更新索引指向","K2 → F2"]]
+  "diagram": {
+    "ja": ["K2 の参照先を F2 に切り替え、F1 を使う処理がなくなってから F1 を削除します。", "旧版", "コピー", "削除を待つ", "K2 の新しい参照先"],
+    "en": ["The index now points to K2 in F2, but Tarp waits until F1 is no longer in use to delete it.", "Obsolete", "Copy", "Awaiting deletion", "New index target for K2"],
+    "es": ["El índice ya apunta a K2 en F2, pero Tarp espera a que nadie use F1 para borrarlo.", "Obsoleto", "Copiar", "Pendiente de borrado", "Nueva ubicación de K2 en el índice"],
+    "ko": ["색인이 F2의 K2를 가리키게 한 뒤 F1을 쓰는 작업이 없어지면 F1을 삭제해요.", "이전 버전", "복사", "삭제 대기", "색인에 기록된 K2의 새 위치"],
+    "zh-Hans": ["索引改为指向 F2 中的 K2，等到没有任务再使用 F1 时，Tarp 才会删除 F1。", "旧版本", "复制", "等待删除", "索引中 K2 的新位置"],
+    "zh-Hant": ["索引改為指向 F2 中的 K2，等到沒有工作再使用 F1 時，Tarp 才會刪除 F1。", "舊版本", "複製", "等待刪除", "索引中 K2 的新位置"]
   },
   "copy": {
     "ja": [
@@ -108,13 +108,13 @@ window.lessons.push(
   "layer": 2,
   "term": "LRU",
   "source": "https://github.com/anaregdesign/tarp/blob/v0.26.1/README.md#contract",
-  "sequence": {
-    "ja": [["K1、K2 を読んだ後","K1 · K2"],["K1 をもう一度読んだ後","K2 · K1"],["K3 を読んだ後","K1 · K3"]],
-    "en": [["After reading K1, K2","K1 · K2"],["After rereading K1","K2 · K1"],["After reading K3","K1 · K3"]],
-    "es": [["Leer K1 y K2","K1 · K2"],["Volver a leer K1","K2 · K1"],["Leer K3","K1 · K3"]],
-    "ko": [["K1, K2 읽기","K1 · K2"],["K1 다시 읽기","K2 · K1"],["K3 읽기","K1 · K3"]],
-    "zh-Hans": [["读取 K1、K2","K1 · K2"],["再读 K1","K2 · K1"],["读取 K3","K1 · K3"]],
-    "zh-Hant": [["讀取 K1、K2","K1 · K2"],["再讀 K1","K2 · K1"],["讀取 K3","K1 · K3"]]
+  "diagram": {
+    "ja": ["K1 をもう一度読んだため、K3 が入るときにキャッシュから外れるのは K2 です。", "読み取り", "外れる値", "キャッシュ", "前に使用", "直近に使用"],
+    "en": ["Rereading K1 makes K2 the least recently used, so K2 leaves the cache when K3 arrives.", "Read", "Evicted", "Cache", "Least recent", "Most recent"],
+    "es": ["Al volver a leer K1, K2 pasa a ser el menos reciente y sale de la caché al entrar K3.", "Lectura", "Sale", "Caché", "Menos reciente", "Más reciente"],
+    "ko": ["K1을 다시 읽었기 때문에 K3이 들어올 때 캐시에서 빠지는 값은 K2예요.", "읽기", "제외", "캐시", "이전 사용", "최근 사용"],
+    "zh-Hans": ["再次读取 K1 后，K2 成了最久没用过的值，因此 K3 进入缓存时会移出 K2。", "读取", "移出", "缓存", "较早使用", "最近使用"],
+    "zh-Hant": ["再次讀取 K1 後，K2 成了最久沒用過的值，因此 K3 進入快取時會移出 K2。", "讀取", "移出", "快取", "較早使用", "最近使用"]
   },
   "copy": {
     "ja": [

@@ -154,8 +154,8 @@ function systemMap() {
       <strong>${glyph("app")}${app}</strong>
       <span class="auth-line" aria-hidden="true"></span>
       ${component("flint",auth)}
+      ${glyph("down")}${glyph("down")}
     </div>
-    <div class="calls" aria-hidden="true">${glyph("down")}</div>
     <div class="host">
       <div class="layer-title">${projectLink("carabiner")}<span>${compute}</span>${counter("compute")}</div>
       <div class="services">${hosted.map((id,i)=>component(id,[search,db,queue][i])).join("")}</div>
@@ -275,9 +275,6 @@ function projectPage(id) {
       </aside>
     </div></div>`;
 }
-function sequence(rows) {
-  return `<ol class="sequence">${rows.map(([label,value])=>`<li><small>${label}</small><b>${value}</b></li>`).join("")}</ol>`;
-}
 function articlePage(item) {
   const [heading,answer,illustration,detail]=item.copy[current];
   const id=layers[item.layer], next=window.lessons[window.lessons.indexOf(item)+1];
@@ -285,7 +282,7 @@ function articlePage(item) {
     ${back(ui.learn,{view:"learn"},"learn-"+id)}
     <div class="byline">${projectLink(id)} <span>${item.term}</span></div>
     <h1>${heading}</h1><p class="intro-copy">${answer}</p>
-    <h2>${ui.example}</h2><p>${illustration}</p>${sequence(item.sequence[current])}
+    <h2>${ui.example}</h2><p>${illustration}</p>${lessonDiagram(item, current)}
     <h2>${ui.focus}</h2><p>${detail}</p>
     <a class="inline" href="${item.source}">${nameOf(id)} · ${t.more} ${glyph("diagonal")}</a>
     <div class="further">
@@ -397,7 +394,7 @@ function searchEntries() {
     [link({},"overview"),ui.home,"Carabiner",[ui.lead,ui.scaling.title.replace("<wbr>",""),...ui.diagram,...ui.storage].join(" ")],
     ...ui.routes.map(([title,body,steps],i)=>[link({route:i},"map"),title,ui.map,[body,...steps].join(" ")]),
     ...window.lessons.map(item=>[link({article:item.id}),item.copy[current][0],
-      nameOf(layers[item.layer])+" · "+item.term,item.copy[current].join(" ")]),
+      nameOf(layers[item.layer])+" · "+item.term,[...item.copy[current],...item.diagram[current]].join(" ")]),
     ...groups.flatMap(({id,links},i)=>links.map(anchor=>[
       link({lab:id},anchor),home[current].chapters[anchor],ui.labs+" · "+ui.groups[i],""
     ]))

@@ -79,13 +79,13 @@ window.lessons.push(
         "搜尋「東京駅」時，Searchlight 會檢查「京駅」的起始位置是否緊接在「東京」的起始位置之後。它依據每個詞的稀有程度、在文件中的出現次數與文件長度計算 BM25 分數，再按分數由高到低排列符合條件的文件。"
       ]
     },
-    sequence: {
-      ja: [["ANY · いずれか","一致"],["ALL · 両方","一致"],["PHRASE · 同じ欄で連続","不一致"]],
-      en: [["ANY · Either term","Match"],["ALL · Both terms","Match"],["PHRASE · Together in one field","No match"]],
-      es: [["ANY · Al menos uno","Coincide"],["ALL · Ambos","Coincide"],["PHRASE · Juntos en un campo","No coincide"]],
-      ko: [["ANY · 하나 이상","일치"],["ALL · 둘 다","일치"],["PHRASE · 같은 필드에 연속","불일치"]],
-      "zh-Hans": [["ANY · 至少一个词","匹配"],["ALL · 两个词","匹配"],["PHRASE · 同一字段中连续出现","不匹配"]],
-      "zh-Hant": [["ANY · 至少一個詞","符合"],["ALL · 兩個詞","符合"],["PHRASE · 同一欄位連續出現","不符合"]]
+    diagram: {
+      ja: ["2語は別々の欄にあるため、ALL では一致し、PHRASE では一致しません。", "タイトル", "本文", "いずれかの語", "両方の語", "同じ欄で順に連続", "一致", "不一致"],
+      en: ["The terms are in different fields, so ALL matches and PHRASE does not.", "Title", "Body", "Either term", "Both terms", "Consecutive in one field", "Match", "No match"],
+      es: ["Los términos están en campos distintos. Coinciden con ALL, pero no con PHRASE.", "Título", "Cuerpo", "Al menos uno", "Ambos términos", "Seguidos en el mismo campo", "Coincide", "No coincide"],
+      ko: ["두 단어가 서로 다른 필드에 있어 ALL에는 일치하지만 PHRASE에는 일치하지 않아요.", "제목", "본문", "한 단어 이상", "두 단어 모두", "한 필드에 순서대로 연속", "일치", "불일치"],
+      "zh-Hans": ["两个词在不同字段中，符合 ALL 的条件，但不符合 PHRASE 的条件。", "标题", "正文", "至少一个词", "两个词", "在同一字段中依次连续出现", "匹配", "不匹配"],
+      "zh-Hant": ["兩個詞分別在不同欄位，符合 ALL 的條件，但不符合 PHRASE 的條件。", "標題", "內文", "至少一個詞", "兩個詞", "在同一欄位依序連續出現", "符合", "不符合"]
     }
   },
   {
@@ -129,13 +129,13 @@ window.lessons.push(
         "對於同一個文件 ID，應用程式在每次變更時都提高版本號，包括刪除與重新建立。Searchlight 在刪除後仍保留版本號，因此即使舊版本的更新延遲送達，也無法讓文章重新出現在搜尋結果中。"
       ]
     },
-    sequence: {
-      ja: [["原文を削除","Flashlight · v9"],["検索用のコピーを削除","Searchlight · v9"],["遅れて届いた更新","v8 を拒否"]],
-      en: [["Delete the original","Flashlight · v9"],["Delete the search copy","Searchlight · v9"],["Delayed update","v8 rejected"]],
-      es: [["Eliminar el original","Flashlight · v9"],["Eliminar la copia de búsqueda","Searchlight · v9"],["Actualización tardía","v8 rechazada"]],
-      ko: [["원문 삭제","Flashlight · v9"],["검색용 사본 삭제","Searchlight · v9"],["뒤늦은 업데이트","v8 거부"]],
-      "zh-Hans": [["删除原文","Flashlight · v9"],["删除搜索副本","Searchlight · v9"],["延迟到达的更新","拒绝 v8"]],
-      "zh-Hant": [["刪除原文","Flashlight · v9"],["刪除搜尋用的副本","Searchlight · v9"],["延遲送達的更新","拒絕 v8"]]
+    diagram: {
+      ja: ["Searchlight は削除後も v9 を保持します。遅れて届いた v8 で記事が復活することはありません。", "操作", "原文を削除", "検索用コピーを削除", "遅れた更新", "削除済み", "検索に残る", "拒否"],
+      en: ["Searchlight keeps v9 after deletion, so a late v8 update cannot bring the article back.", "App action", "Delete original", "Delete search copy", "Late update arrives", "Deleted", "Still listed", "Rejected"],
+      es: ["Searchlight conserva la versión 9 tras el borrado. Una actualización tardía con la versión 8 no recupera el artículo.", "Acción de la app", "Borrar el original", "Borrar la copia", "Llega un cambio anterior", "Eliminado", "Aún aparece", "Rechazado"],
+      ko: ["Searchlight는 삭제한 뒤에도 v9를 기억해요. 늦게 도착한 v8로 글이 되살아나지 않아요.", "앱의 작업", "원문 삭제", "검색용 사본 삭제", "이전 변경 도착", "삭제됨", "검색에 남음", "거부"],
+      "zh-Hans": ["Searchlight 删除文章后仍保留版本号 v9，迟到的 v8 更新无法恢复文章。", "应用操作", "删除原文", "删除搜索副本", "旧更新到达", "已删除", "仍可搜到", "拒绝"],
+      "zh-Hant": ["Searchlight 刪除文章後仍保留版本號碼 v9，較晚送達的 v8 更新無法讓文章重新出現。", "應用程式操作", "刪除原文", "刪除搜尋副本", "舊更新送達", "已刪除", "仍可搜到", "拒絕"]
     }
   }
 );

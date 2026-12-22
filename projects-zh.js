@@ -2,7 +2,7 @@ guideCopy['zh-Hans'] = {
   docs:"文档", home:"概览", projects:"项目", learn:"技术解读", labs:"实验室",
   search:"搜索", prompt:"搜索项目或技术概念", empty:"没有匹配的结果。请换个关键词试试。", close:"关闭",
   headline:["一个平台，","提供应用所需的功能"],
-  lead:"Carabiner 在同一个进程中运行全文搜索、文档数据库和任务队列，共享 CPU 和内存。三项功能通过分布式存储系统 Hitch 共享多台服务器的磁盘空间。Flint 负责用户身份认证。",
+  lead:"全文搜索、文档数据库和任务队列在每个 Carabiner 实例中共享 CPU 和内存。所有实例都将数据存入同一 Hitch 集群。负责用户身份认证的 Flint 也和应用一样使用 Carabiner。",
   diagram:["应用","身份认证","全文搜索","文档数据库","任务队列","共享 CPU 和内存","共享磁盘空间"],
   storage:["分布式存储","查看数据如何在三个 Store 之间复制","管理每个 Store 的本地文件"],
   scaling:{
@@ -35,7 +35,7 @@ guideCopy['zh-Hant'] = {
   docs:"說明文件", home:"總覽", projects:"專案", learn:"技術解說", labs:"實驗室",
   search:"搜尋", prompt:"搜尋專案或技術概念", empty:"找不到符合的結果。請換個關鍵字試試。", close:"關閉",
   headline:["一個平台，","提供應用程式所需的功能"],
-  lead:"Carabiner 在同一個行程中執行全文搜尋、文件資料庫和工作佇列，共用 CPU 和記憶體。三項功能透過分散式儲存系統 Hitch 共用多台伺服器的磁碟空間。Flint 負責使用者身分驗證。",
+  lead:"全文搜尋、文件資料庫和工作佇列在每個 Carabiner 執行個體中共用 CPU 和記憶體。所有執行個體都將資料存入同一個 Hitch 叢集。負責使用者身分驗證的 Flint 也和應用程式一樣使用 Carabiner。",
   diagram:["應用程式","身分驗證","全文搜尋","文件資料庫","工作佇列","共用 CPU 和記憶體","共用磁碟空間"],
   storage:["分散式儲存","查看資料如何在三個 Store 之間複寫","管理每個 Store 的本機檔案"],
   scaling:{

@@ -79,13 +79,13 @@ window.lessons.push(
         "透過 CARABINER_MODE 選擇處理程序的角色。serve 只處理應用程式的請求（RPC），worker 只執行指定的背景工作，all 則兩者兼顧。各服務分別限制同時處理的 RPC 數量。pool 的記憶體上限只計入工作宣告的用量，需另外為 RPC 和用戶端預留記憶體。"
       ]
     },
-    sequence: {
-      ja: [["プロセス全体の実行枠","8"],["使用中","6"],["空き","2"]],
-      en: [["Slots per process","8"],["In use","6"],["Available","2"]],
-      es: [["Plazas por proceso","8"],["Ocupadas","6"],["Libres","2"]],
-      ko: [["프로세스당 슬롯","8"],["사용 중","6"],["남은 슬롯","2"]],
-      "zh-Hans": [["每个进程的槽位","8"],["已占用","6"],["可用","2"]],
-      "zh-Hant": [["每個處理程序的名額","8"],["已占用","6"],["可用","2"]]
+    diagram: {
+      ja: ["実行枠はプロセス全体で8つです。2つの処理で合わせて6枠を使うと、残りは2枠です。", "インデックス保守", "メッセージ配信", "使用中", "空き"],
+      en: ["With six slots in use across both tasks, two remain free in this process.", "Index maintenance", "Message delivery", "In use", "Free"],
+      es: ["Si las dos tareas ocupan seis plazas en total, quedan dos libres en este proceso.", "Mantenimiento del índice", "Entrega de mensajes", "En uso", "Libres"],
+      ko: ["두 작업이 합쳐서 슬롯 6개를 쓰면 이 프로세스에는 2개가 남아요.", "인덱스 관리", "메시지 전달", "사용 중", "남은 슬롯"],
+      "zh-Hans": ["两类任务合计占用 6 个槽位，这个进程还剩 2 个可用。", "索引维护", "消息投递", "已占用", "可用"],
+      "zh-Hant": ["兩類工作合計占用 6 個名額，這個處理程序還剩 2 個可用。", "索引維護", "訊息傳送", "已占用", "可用"]
     }
   },
   {
@@ -129,13 +129,13 @@ window.lessons.push(
         "在同一個叢集中，只要服務和 Namespace 相同，不同的呼叫端就會存取同一個儲存空間。Flint 驗證使用者身分，應用程式決定使用者可以執行哪些操作、存取哪些 Namespace。Carabiner 透過 mTLS 驗證呼叫端的服務身分，各項服務再檢查呼叫端是否有權執行請求的操作。"
       ]
     },
-    sequence: {
-      ja: [["サービス","Searchlight"],["指定した Namespace","shop"],["Hitch の Keyspace","searchlight.shop"]],
-      en: [["Service","Searchlight"],["Requested Namespace","shop"],["Hitch Keyspace","searchlight.shop"]],
-      es: [["Servicio","Searchlight"],["Namespace solicitado","shop"],["Keyspace en Hitch","searchlight.shop"]],
-      ko: [["서비스","Searchlight"],["지정한 Namespace","shop"],["Hitch Keyspace","searchlight.shop"]],
-      "zh-Hans": [["服务","Searchlight"],["指定的 Namespace","shop"],["Hitch 中的 Keyspace","searchlight.shop"]],
-      "zh-Hant": [["服務","Searchlight"],["指定的 Namespace","shop"],["Hitch 中的 Keyspace","searchlight.shop"]]
+    diagram: {
+      ja: ["同じ shop を指定しても、サービス名が違えば別の Keyspace に保存されます。", "検索インデックス", "ドキュメント", "メッセージと配信状況", "共通の Hitch クラスタ"],
+      en: ["All three services use shop. Each service name identifies a separate Keyspace.", "Search indexes", "Documents", "Messages and delivery status", "Shared Hitch cluster"],
+      es: ["Los tres servicios usan shop. El nombre de cada servicio distingue su Keyspace.", "Índices de búsqueda", "Documentos", "Mensajes y estado de entrega", "Clúster de Hitch compartido"],
+      ko: ["세 서비스 모두 shop을 쓰지만 서비스 이름에 따라 Keyspace가 세 개로 나뉘어요.", "검색 인덱스", "문서", "메시지와 전달 상태", "공유 Hitch 클러스터"],
+      "zh-Hans": ["三项服务都指定 shop，服务名不同，数据就分别存入三个 Keyspace。", "搜索索引", "文档", "消息和投递进度", "共享的 Hitch 集群"],
+      "zh-Hant": ["三項服務都指定 shop，服務名稱不同，資料就分別存入三個 Keyspace。", "搜尋索引", "文件", "訊息和傳送進度", "共用的 Hitch 叢集"]
     }
   }
 );

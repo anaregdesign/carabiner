@@ -2,7 +2,7 @@ guideCopy.ko = {
   docs:"문서", home:"개요", projects:"프로젝트", learn:"기술 해설", labs:"실험실",
   search:"검색", prompt:"프로젝트나 기술 검색", empty:"검색 결과가 없어요. 다른 검색어를 입력해 보세요.", close:"닫기",
   headline:["앱에 필요한 기능을","하나의 플랫폼에서"],
-  lead:"Carabiner는 전문 검색, 문서 DB, 작업 큐를 한 프로세스에서 실행해 CPU와 메모리를 공유해요. 세 기능은 분산 스토리지인 Hitch를 통해 여러 서버의 디스크 공간을 함께 쓰고, Flint가 사용자 인증을 맡아요.",
+  lead:"Carabiner의 각 인스턴스에서 전문 검색, 문서 DB, 작업 큐가 CPU와 메모리를 공유해요. 모두 같은 Hitch 클러스터에 데이터를 저장해요. 사용자 인증을 맡은 Flint도 앱과 마찬가지로 Carabiner를 사용해요.",
   diagram:["앱","인증","전문 검색","문서 DB","작업 큐","CPU와 메모리 공유","디스크 공간 공유"],
   storage:["분산 스토리지","Store 3대에 복제해 보기","Tarp의 파일 관리"],
   scaling:{

@@ -1,0 +1,79 @@
+/* The challenge and response travel in opposite directions. */
+.passkey-pair,.oidc-decision { display:grid; grid-template-columns:1fr 30% 1fr; gap:14px; align-items:center; text-align:center }
+.passkey-pair .dg-node { display:grid; align-content:center; justify-items:center; align-self:stretch; gap:5px }
+.passkey-pair .glyph { width:28px; height:28px; color:var(--accent) }
+.passkey-messages { display:grid; gap:10px; font-weight:600; color:var(--ink) }
+.passkey-messages span { position:relative; padding-bottom:16px }
+.passkey-messages span:before { content:""; position:absolute; bottom:5px; inset-inline:2px; border-bottom:2px solid var(--accent) }
+.passkey-messages span:after { content:""; position:absolute; bottom:2px; width:6px; height:6px; border-right:2px solid var(--accent); border-bottom:2px solid var(--accent) }
+.passkey-messages span:first-child:after { right:2px; transform:rotate(-45deg) }
+.passkey-messages span:last-child:after { left:2px; transform:rotate(135deg) }
+
+.oidc-decision { grid-template-columns:1fr auto 1.35fr }
+.oidc-decision>.glyph { width:26px; height:26px; color:var(--accent) }
+.oidc-decision strong,.delivery-topic { display:flex; align-items:center; justify-content:center; gap:8px }
+.oidc-decision strong { margin-bottom:10px }
+.oidc-token { border:1px dashed var(--accent); border-radius:6px; padding:8px; background:var(--tint) }
+.oidc-token code { display:block }
+.oidc-rule { display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; border-top:1px solid var(--line); padding-block:6px }
+.oidc-rule b { color:#066d56; flex:none }
+.oidc-rule:last-child b { color:#ab3821 }
+
+@container (width < 515px) {
+  .passkey-pair,.oidc-decision { grid-template-columns:1fr; gap:8px }
+  .passkey-pair .dg-node { grid-template-columns:auto 1fr; align-items:center; text-align:left; justify-items:start; gap:1px 10px }
+  .passkey-pair .glyph { grid-row:span 2 }
+  .passkey-messages { grid-template-columns:1fr 1fr; gap:2px }
+  .passkey-messages span { display:grid; align-items:center }
+  .passkey-messages span:before { inset:2px 5px 2px auto; border-right:2px solid var(--accent) }
+  .passkey-messages span:first-child { padding:7px 16px 7px 0; text-align:right }
+  .passkey-messages span:last-child { padding:7px 0 7px 16px; text-align:left }
+  .passkey-messages span:last-child:before { left:5px; right:auto }
+  .passkey-messages span:first-child:after { transform:rotate(45deg) }
+  .passkey-messages span:last-child:after { top:2px; transform:rotate(-135deg) }
+  .oidc-decision>.glyph { transform:rotate(90deg); justify-self:center }
+}
+
+/* The signup and outbox record share an atomic write, above the failure line. */
+.outbox-write { display:grid; text-wrap:balance; grid-template-columns:1fr auto 1fr; gap:8px; text-align:center; align-items:center }
+.outbox-write strong { grid-column:1/-1 }
+.outbox-write div { display:grid; align-items:center; align-self:stretch; background:white; color:var(--ink); border-radius:6px; padding:6px }
+.outbox-stop { display:flex; text-wrap:balance; align-items:center; gap:12px; margin-block:14px; text-align:center; font-weight:600; color:#ab3821 }
+.outbox-stop:before,.outbox-stop:after { content:""; flex:1 0 12%; border-top:2px dashed currentColor }
+.outbox-resume { display:grid; grid-template-columns:minmax(70px,25%) 1fr; align-items:center; gap:10px 12px }
+.outbox-resume code,.outbox-resume strong:first-child { text-align:center }
+.outbox-resume code { display:flex; align-items:center; justify-content:center; gap:6px }
+.outbox-resume .glyph { color:var(--accent) }
+
+/* The same split, reversed, shows two deliveries resolving to one record. */
+.delivery-tree { max-width:560px; margin:auto; text-align:center }
+.delivery-topic { width:fit-content; margin:auto; flex-wrap:wrap; gap:4px 10px }
+.delivery-topic .glyph { color:var(--accent) }
+.delivery-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.delivery-pair .dg-node { display:flex; flex-direction:column; gap:3px; padding-inline:6px; text-wrap:balance }
+.delivery-pair code { font-size:1.15em }
+.delivery-pair b { margin-top:auto }
+.delivery-branches { height:30px; width:calc(50% + 6px); margin:auto; display:grid; grid-template-rows:1fr 1fr; color:var(--accent) }
+.delivery-branches:before,.delivery-branches:after { content:"" }
+.delivery-branches:before { justify-self:center; border-left:2px solid }
+.delivery-branches:after { border:2px solid; border-bottom:0; border-radius:8px 8px 0 0 }
+.delivery-pair+.delivery-branches { transform:rotate(180deg) }
+.delivery-log { display:grid; grid-template-columns:1fr 1fr; max-width:340px; margin:auto; padding-inline:5px }
+.delivery-log strong { grid-column:1/-1; margin-bottom:6px }
+.delivery-log span+span { border-left:1px solid currentColor }
+.delivery-log small { display:block; color:var(--text) }
+
+/* Minute marks align with the ten-minute window on the upper track. */
+.delivery-clock { text-align:center }
+.delivery-clock strong { display:block; margin-bottom:10px }
+.delivery-clock code { margin-left:6px; display:inline-block; background:var(--tint); border-radius:5px; padding:2px 6px }
+.delivery-times { display:grid; position:relative; grid-template-columns:repeat(3,1fr); margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--line); text-wrap:balance }
+.delivery-times>div { padding-inline:4px }
+.delivery-times time { display:block; position:relative; font-variant-numeric:tabular-nums; font-weight:650; padding-bottom:22px }
+.delivery-times time:after,.delivery-ticks i { content:""; width:12px; height:12px; border-radius:50%; border:2px solid var(--accent); background:white; box-sizing:border-box }
+.delivery-times time:after { position:absolute; bottom:6px; left:calc(50% - 6px) }
+.delivery-times:before { content:""; position:absolute; top:calc(1lh + 9px); inset-inline:calc(100% / 6); border-top:2px dashed var(--accent) }
+.delivery-times>div:nth-child(2) time:after { border-radius:2px; transform:rotate(45deg); border-color:var(--text) }
+.delivery-times>div:last-child time:after { background:var(--accent) }
+.delivery-ticks { display:flex; justify-content:space-between; align-items:center; width:calc(66.6667% + 10px); margin:12px auto 9px; background:linear-gradient(var(--accent),var(--accent)) center/100% 2px no-repeat }
+.delivery-ticks i { width:10px; height:10px }
