@@ -43,7 +43,7 @@ func (r *receiverRuntime) RegisterWorkers(p *workerpool.Pool) error {
 func noopStep(context.Context) workerpool.Result { return workerpool.Result{} }
 
 func receiverConfig(r *receiverRuntime, mode string, other, budget int64, reverse bool, step func(context.Context) workerpool.Result) config {
-	limits := workerpool.Limits{Workers: 1, Streams: 1, Controls: 1, Registrations: 256, Queue: 1, Bytes: budget}
+	limits := workerpool.Limits{Receivers: 1, Workers: 1, Streams: 1, Controls: 1, Registrations: 256, Queue: 1, Bytes: budget}
 	plans := []plan{
 		{"whistle", func(context.Context) (instance, error) {
 			return whistleInstance(r, mode != "worker", mode != "serve"), nil

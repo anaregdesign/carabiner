@@ -46,13 +46,13 @@ type plan struct {
 	open    func(context.Context) (instance, error)
 }
 type config struct {
-	addr           string
-	tls            *tls.Config
-	probeCA        *x509.CertPool
-	probes         map[string]bool
-	limits         workerpool.Limits
-	grace, timeout time.Duration
-	plans          []plan
+	addr                    string
+	tls                     *tls.Config
+	probeCA                 *x509.CertPool
+	probes                  map[string]bool
+	limits                  workerpool.Limits
+	grace, timeout, startup time.Duration
+	plans                   []plan
 }
 
 var slug = regexp.MustCompile("^[a-z][a-z0-9-]*$")
@@ -143,6 +143,10 @@ func load(env lookup) (config, error) {
 	if mode == "all" && slices.Contains(selected, "whistle") && !slices.Contains(workers, "whistle") {
 		return c, errors.New("all mode requires Whistle workers")
 	}
+	c.startup, e = time.ParseDuration(get("STARTUP_TIMEOUT", "60s"))
+	if e != nil || c.startup <= 0 {
+		return c, errors.New("invalid CARABINER_STARTUP_TIMEOUT")
+	}
 	c.grace, e = time.ParseDuration(get("SHUTDOWN_TIMEOUT", "10s"))
 	if e != nil || c.grace <= 0 {
 		return c, errors.New("invalid CARABINER_SHUTDOWN_TIMEOUT")
@@ -159,13 +163,14 @@ func load(env lookup) (config, error) {
 		}{
 			{"WORKERS", &c.limits.Workers},
 			{"STREAMS", &c.limits.Streams},
+			{"RECEIVERS", &c.limits.Receivers},
 			{"CONTROLS", &c.limits.Controls},
 			{"QUEUE", &c.limits.Queue},
 			{"REGISTRATIONS", &c.limits.Registrations},
 		} {
 			name := "POOL_" + setting.name
 			n, err := strconv.Atoi(get(name, strconv.Itoa(*setting.target)))
-			if err != nil || n <= 0 {
+			if err != nil || n < 0 || n == 0 && setting.name != "RECEIVERS" {
 				return c, fmt.Errorf("invalid CARABINER_%s", name)
 			}
 			*setting.target = n
@@ -286,7 +291,7 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 				if e != nil {
 					return instance{}, e
 				}
-				return instance{resource: r, register: r.RegisterWorkers}, nil
+				return instance{resource: r, register: r.RegisterWorkers, handoff: r.ReleaseAssignments}, nil
 			})
 		}
 	case "flashlight":

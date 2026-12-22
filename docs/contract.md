@@ -46,11 +46,11 @@
 | G42 | serve | Role that accepts product requests without running workers. | CAR-09 |
 | G43 | all | Role that combines serving and selected workers. | CAR-09 |
 | G45 | assignment | Exclusive right to consume a partition under a Hitch lease. | CAR-11 |
-| G46 | handoff | Conditional release of a Whistle assignment after all users finish. | CAR-11 |
+| G46 | handoff | Conditional release of a product assignment after all users finish. | CAR-11 |
 | G47 | quiesce | Stop new worker admission while allowing running tasks to finish. | CAR-08 |
 | G48 | join | Wait until every admitted task or request returns and gives up borrowed resources. | CAR-08 |
 | G49 | lease | Limited time during which an assignment remains valid. | CAR-11 |
-| G50 | receiver | A single Camp task that waits for Whistle deliveries and dispatches work. | CAR-12 |
+| G50 | receiver | A single Camp task that waits for product deliveries and dispatches work. | CAR-12 |
 | G51 | member | One Topic partition and Group within a Keyspace. | CAR-12 |
 | G52 | SubscribeMany | Hitch operation that returns deliveries for multiple members over one logical subscription. | CAR-12 |
 | G53 | reservation | Capacity held until the task returns. | CAR-12 |
@@ -88,7 +88,7 @@ In the serve role run RPCs and check local storage. In the worker role run selec
 Every replica opens the same product definitions. A client selects a Namespace explicitly. The client URI authenticates the caller. A Keyspace name grants no permission. Identical index names in different Namespaces must map to separate storage. External discovery and load balancing can replace a replica without moving stored data. Do not require sticky routing.
 
 ### CAR-11
-Only a planned shutdown with successful worker and RPC completion can start handoff. In worker and all roles with Whistle workers, call `ReleaseAssignments` once after both joins and strictly before the deadline, while clients remain open. Whistle checks ownership of each assignment through Hitch. A failed handoff fails shutdown. A missed release or crash relies on lease expiry for recovery. A serve replica never releases assignments. Accept a replacement consuming queued work after release. Reject a release during active use, at the deadline or after unexpected worker exit.
+Only a planned shutdown with successful worker and RPC completion can start handoff. In worker and all roles with Whistle workers or Searchlight maintenance, call `ReleaseAssignments` once per enabled runtime after both joins and strictly before the deadline, while clients remain open. Each runtime checks ownership of each assignment through Hitch. A failed handoff fails shutdown. A missed release or crash relies on lease expiry for recovery. A serve replica never releases assignments. Accept a replacement consuming queued work after release. Reject a release during active use, at the deadline or after unexpected worker exit.
 
 ### CAR-12
-With Whistle workers selected, register one receiver in the shared Camp pool. Use Whistle to open SubscribeMany for all members. Keep the receiver reservation independent of the number of Namespaces and members. A serve replica registers none. Reject a second receiver or a byte limit that cannot fit the receiver and the largest other task together. A receiver waiting for a delivery occupies no worker, stream or control slot. Allow other work during the wait. On quiesce stop the wait, join admitted tasks and follow CAR-11. After a crash use durable assignment state to resume. Never acknowledge on receipt alone.
+With Whistle workers selected, register one receiver in the shared Camp pool. Use Whistle to open SubscribeMany for all members. Keep the receiver reservation independent of the number of Namespaces and members. A serve replica registers none. A selected Searchlight maintenance runtime with notifications adds one receiver. Managed Flashlight projection adds one receiver. Reject a receiver count above the configured limit or a byte limit that cannot fit all receiver reservations and the largest other task together. Apply one startup deadline through listener registration. Reject late completion and close opened resources. A receiver waiting for a delivery occupies no worker, stream or control slot. Allow other work during the wait. On quiesce stop the wait, join admitted tasks and follow CAR-11. After a crash use durable assignment state to resume. Never acknowledge on receipt alone.

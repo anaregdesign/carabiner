@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	f "github.com/anaregdesign/flashlight/sdks/go"
 	hitch "github.com/anaregdesign/hitch/sdk"
+	s "github.com/anaregdesign/searchlight/sdks/go"
 	w "github.com/anaregdesign/whistle/sdks/go"
 )
 
@@ -70,7 +72,20 @@ func checkHandoff(t *testing.T, current, peer target) {
 		require(t, state.Owner != "" && state.Epoch > 0, "missing shop member")
 		epochs[part] = state.Epoch
 	}
+	maintenanceClient := store(t, "searchlight")
+	defer maintenanceClient.Close()
+	maintenanceSpace, err := maintenanceClient.Keyspace("searchlight.flint")
+	check(t, err)
+	cursor := func() *hitch.ClusterInspectResponse {
+		state, err := maintenanceSpace.Inspect(t.Context(), hitch.Subscription{TopicID: "searchlight-maintenance", Group: "searchlight-maintain"})
+		check(t, err)
+		return state
+	}
+	prev := cursor()
+	require(t, prev.Owner == "maintenance-all" && prev.Epoch > 0, "no assigned maintenance receiver before drain")
 	current.stop()
+	cleared := cursor()
+	require(t, cleared.Owner == "" && cleared.Epoch > prev.Epoch && cleared.LeaseUntilMillis == 0 && cleared.NextOffset == prev.NextOffset, "shared maintenance release lost progress or ownership")
 	released, e := space.Inspect(t.Context(), sub)
 	check(t, e)
 	require(t, released.Owner == "" && released.LeaseUntilMillis == 0 && released.Epoch > before.Epoch && released.NextOffset >= before.NextOffset, "shared host did not release the source assignment")
@@ -81,12 +96,16 @@ func checkHandoff(t *testing.T, current, peer target) {
 		require(t, state.Owner == "" && state.LeaseUntilMillis == 0 && state.Epoch > old, "shared shop member not released")
 		epochs[part] = state.Epoch
 	}
-	launchWorker := func() func() {
+	launchWorker := func(combined bool) func() {
 		m := settings()
 		m["CARABINER_MODE"] = "worker"
 		m["CARABINER_PRODUCTS"] = "whistle"
 		m["CARABINER_WORKERS"] = "whistle"
 		m["CARABINER_POOL_STREAMS"] = "1"
+		if combined {
+			delete(m, "CARABINER_PRODUCTS")
+			mixed(m, "worker")
+		}
 		stop, _ := launch(t, m)
 		return stop
 	}
@@ -107,13 +126,28 @@ func checkHandoff(t *testing.T, current, peer target) {
 			}
 		}
 	}
-	first := launchWorker()
+	first := launchWorker(true)
 	owner, epoch := awaitOwner(before.Owner, released.Epoch)
 	// Overlap two replicas. The peer must remain able to serve RPCs after
 	// the first worker has released its assignment.
-	second := launchWorker()
+	// Confirm real maintenance and projection through the serve-only peer
+	// before overlapping Whistle workers. Never duplicate the static projector.
+	sl := search(t, "searchlight", peer.url["searchlight"])
+	info, err := sl.DescribeIndex(t.Context(), "flint", "articles")
+	check(t, err)
+	_, err = sl.Write(t.Context(), &s.WriteRequest{Namespace: "flint", Index: "articles", Epoch: info.Epoch, Changes: []*s.Change{s.Put("worker-handoff", 1, &s.Field{Name: "body", Text: "worker"})}})
+	check(t, err)
+	maintenance(t, prev.EndOffset+1, "maintenance-worker")
+	projected := db(t, "flashlight", peer.url["flashlight"])
+	tuple := []*f.Scalar{{Value: &f.Scalar_StringValue{StringValue: "pending"}}}
+	count, err := projected.Count(t.Context(), "tickets", "by_status", tuple)
+	check(t, err)
+	require(t, count >= 1, "unconfirmed static projection")
+	second := launchWorker(false)
 	defer second()
 	first()
+	workerRelease := cursor()
+	require(t, workerRelease.Owner == "" && workerRelease.Epoch > cleared.Epoch && workerRelease.NextOffset == prev.EndOffset+1, "worker did not release maintenance")
 	awaitOwner(owner, epoch)
 	url := peer.url["whistle"]
 	pub := message(t, "whistle", url)

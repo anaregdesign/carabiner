@@ -322,3 +322,38 @@ theorem receiverScale (r : Role) (m n b o cap : Nat) (d : Bool) :
   simp [receiverFits,(receiverFixed r m n).1]
 
 end Host
+
+namespace Host
+
+-- The two selected readers are additive and independent of ordinary work.
+def combined (slots a b ordinary capacity : Nat) : Bool :=
+  decide (2 ≤ slots ∧ 0 < a ∧ 0 < b ∧ a + b + ordinary ≤ capacity)
+
+theorem combinedBounds (slots a b ordinary cap : Nat)
+    (ok : combined slots a b ordinary cap = true) :
+    2 ≤ slots ∧ a + b ≤ cap ∧ ordinary ≤ cap - (a + b) := by
+  simp [combined] at ok
+  omega
+
+theorem combinedOrder (slots a b ordinary cap : Nat) :
+    combined slots a b ordinary cap = combined slots b a ordinary cap := by
+  unfold combined
+  apply Bool.eq_iff_iff.mpr
+  simp only [decide_eq_true_eq]
+  omega
+
+def startup (spent phase limit : Nat) (cancelled failed : Bool) : Bool :=
+  !cancelled && !failed && decide (spent + phase < limit)
+
+theorem startupStrict (spent phase limit : Nat) (c f : Bool) :
+    startup spent phase limit c f = true ↔
+    c = false ∧ f = false ∧ spent + phase < limit := by
+  simp [startup, and_assoc]
+
+theorem noReset (spent phase limit extra : Nat) (c f : Bool)
+    (late : limit ≤ spent + phase) :
+    startup (spent + phase) extra limit c f = false := by
+  have h : ¬ spent + phase + extra < limit := by omega
+  simp [startup, h]
+
+end Host

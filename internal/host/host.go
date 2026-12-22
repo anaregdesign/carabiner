@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -25,6 +26,10 @@ type host struct {
 	close     func() error
 }
 
+func phase(start time.Time, product, name string, err error) {
+	slog.Info("host lifecycle", "product", product, "phase", name, "elapsed", time.Since(start), "success", err == nil)
+}
+
 func open(ctx context.Context, c config) (*host, error) {
 	h := &host{config: c, handlers: make(map[string]http.Handler)}
 	h.close = sync.OnceValue(func() error {
@@ -34,16 +39,27 @@ func open(ctx context.Context, c config) (*host, error) {
 			<-h.pool.Done()
 		}
 		for i := len(h.instances) - 1; i >= 0; i-- {
-			err = errors.Join(err, h.instances[i].resource.Close())
+			start := time.Now()
+			closeErr := h.instances[i].resource.Close()
+			phase(start, c.plans[i].product, "close", closeErr)
+			err = errors.Join(err, closeErr)
 		}
 		return err
 	})
 	for _, p := range c.plans {
+		if err := phaseError(ctx); err != nil {
+			return nil, errors.Join(err, h.close())
+		}
+		start := time.Now()
 		in, e := p.open(ctx)
+		phase(start, p.product, "open", e)
 		if e != nil {
 			return nil, errors.Join(fmt.Errorf("open %s: %w", p.product, e), h.close())
 		}
 		h.instances = append(h.instances, in)
+		if err := phaseError(ctx); err != nil {
+			return nil, errors.Join(err, h.close())
+		}
 		if in.register != nil {
 			if h.pool == nil {
 				h.pool, e = workerpool.New(c.limits)
@@ -51,7 +67,10 @@ func open(ctx context.Context, c config) (*host, error) {
 					return nil, errors.Join(e, h.close())
 				}
 			}
-			if err := in.register(h.pool); err != nil {
+			start = time.Now()
+			err := in.register(h.pool)
+			phase(start, p.product, "register", err)
+			if err != nil {
 				return nil, errors.Join(fmt.Errorf("register %s: %w", p.product, err), h.close())
 			}
 		}
@@ -60,6 +79,9 @@ func open(ctx context.Context, c config) (*host, error) {
 				return nil, errors.Join(err, h.close())
 			}
 		}
+	}
+	if err := phaseError(ctx); err != nil {
+		return nil, errors.Join(err, h.close())
 	}
 	return h, nil
 }
@@ -161,25 +183,45 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // Run owns one process lifetime. If shutdown expires, the caller must exit.
 // Unfinished users keep their clients until the process exits.
 func Run(ctx context.Context) error {
+	at := time.Now()
 	c, e := load(os.LookupEnv)
 	if e != nil {
 		return e
 	}
-	startup, cancel := context.WithTimeout(ctx, 60*time.Second)
-	h, e := open(startup, c)
-	cancel()
+	h, ln, e := startHost(ctx, c, at, (&net.ListenConfig{}).Listen)
+	phase(at, "carabiner", "startup", e)
 	if e != nil {
 		return e
 	}
-	var ln net.Listener
-	if c.tls != nil {
-		ln, e = net.Listen("tcp", c.addr)
-		if e != nil {
-			return errors.Join(e, h.close())
-		}
-	}
 	return h.run(ctx, ln)
 }
+
+type binder func(context.Context, string, string) (net.Listener, error)
+
+// Charge config reads, every runtime, registration and bind to one deadline.
+// A late successful return still owns a resource and must unwind it.
+func startHost(ctx context.Context, c config, at time.Time, listen binder) (*host, net.Listener, error) {
+	startup, cancel := context.WithDeadline(ctx, at.Add(c.startup))
+	defer cancel()
+	h, err := open(startup, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	var ln net.Listener
+	if c.tls != nil {
+		start := time.Now()
+		ln, err = listen(startup, "tcp", c.addr)
+		phase(start, "carabiner", "bind", err)
+	}
+	if e := errors.Join(err, phaseError(startup)); e != nil {
+		if ln != nil {
+			e = errors.Join(e, ln.Close())
+		}
+		return nil, nil, errors.Join(e, h.close())
+	}
+	return h, ln, nil
+}
+
 func (h *host) run(ctx context.Context, ln net.Listener) error {
 	workers, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -240,9 +282,11 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 	}
 	done := make(chan error, 1)
 	go func() {
-		for _, in := range h.instances {
+		for i, in := range h.instances {
 			if in.rpc != nil {
+				start := time.Now()
 				in.rpc.Drain()
+				phase(start, h.plans[i].product, "rpc-drain", nil)
 			}
 		}
 		if ln != nil {
@@ -251,7 +295,9 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 				return
 			}
 		}
+		joined := time.Now()
 		group.Wait()
+		phase(joined, "carabiner", "join", poolErr)
 		// Both exits are visible after the join, even when the shutdown
 		// signal closed admission before the listener reported its error.
 		reason := cause
@@ -262,7 +308,7 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 	}()
 	select {
 	case err := <-done:
-		if shutdownError(deadline) == nil {
+		if phaseError(deadline) == nil {
 			return err
 		}
 	case <-deadline.Done():
@@ -270,11 +316,11 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 	cancel()
 	abort()
 	_ = server.Close()
-	return errors.Join(cause, context.DeadlineExceeded)
+	return errors.Join(cause, context.DeadlineExceeded, h.unconfirmed())
 }
 
 // A late timer callback must not extend the deadline.
-func shutdownError(ctx context.Context) error {
+func phaseError(ctx context.Context) error {
 	if end, ok := ctx.Deadline(); ok && !time.Now().Before(end) {
 		return context.DeadlineExceeded
 	}
@@ -286,18 +332,45 @@ func shutdownError(ctx context.Context) error {
 func (h *host) finishShutdown(ctx context.Context, cause, poolErr error) error {
 	err := errors.Join(cause, poolErr)
 	if err == nil {
-		for _, in := range h.instances {
+		// Independent products have the same deadline. A stalled handoff must
+		// not consume the time available to a different product.
+		failures := make([]error, len(h.instances))
+		var wg sync.WaitGroup
+		for i, in := range h.instances {
 			if in.handoff == nil {
 				continue
 			}
-			if shutdownError(ctx) != nil {
-				break
-			}
-			if e := in.handoff(ctx); e != nil {
-				err = fmt.Errorf("release assignments: %w", e)
-				break
-			}
+			wg.Go(func() {
+				if cause := phaseError(ctx); cause != nil {
+					failures[i] = cause
+					return
+				}
+				start := time.Now()
+				e := in.handoff(ctx)
+				name := "product"
+				if i < len(h.plans) {
+					name = h.plans[i].product
+				}
+				phase(start, name, "handoff", e)
+				if e != nil {
+					failures[i] = fmt.Errorf("release assignments for %s: %w", name, e)
+				}
+			})
+		}
+		wg.Wait()
+		err = errors.Join(failures...)
+	}
+	if err != nil || phaseError(ctx) != nil {
+		err = errors.Join(err, h.unconfirmed())
+	}
+	return errors.Join(err, h.close(), phaseError(ctx))
+}
+
+func (h *host) unconfirmed() error {
+	for _, in := range h.instances {
+		if in.handoff != nil {
+			return errors.New("assignment release unconfirmed, recovery may require lease expiry")
 		}
 	}
-	return errors.Join(err, h.close(), shutdownError(ctx))
+	return nil
 }

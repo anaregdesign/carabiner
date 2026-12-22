@@ -13,3 +13,4 @@ lake env lean -DwarningAsError=true --run Trace.lean | diff -u ../internal/host/
 lake env lean -DwarningAsError=true --run Declarations.lean | diff -u ../internal/host/testdata/declarations.txt -
 lake env lean -DwarningAsError=true --run Handoff.lean | diff -u ../internal/host/testdata/handoff.txt -
 lake env lean -DwarningAsError=true --run Receiver.lean | diff -u ../internal/host/testdata/receiver.txt -
+lake env lean -DwarningAsError=true --run Scale.lean | diff -u ../internal/host/testdata/scale.txt -
