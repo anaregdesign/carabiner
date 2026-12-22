@@ -95,6 +95,8 @@ cat > "$work/client/policy.json" <<'POLICY'
 [
  {"keyspace":"whistle.flint","id":"jobs","partitions":1,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
  {"keyspace":"whistle.flint","id":"retry-pull","partitions":1,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
+ {"keyspace":"whistle.flint","id":"batch","partitions":1,"publishers":["whistle-fixture"],"groups":{"dispatch":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
+ {"keyspace":"whistle.flint","id":"retry-dispatch","partitions":1,"publishers":["whistle-fixture"],"groups":{"dispatch":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
  {"keyspace":"whistle.shop","id":"jobs","partitions":2,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
  {"keyspace":"whistle.shop","id":"retry-pull","partitions":2,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
  {"keyspace":"searchlight.flint","id":"searchlight-maintenance","partitions":1,"publishers":["searchlight-fixture"],"groups":{"searchlight-maintain":["searchlight-fixture"]},"retention_bytes":1048576,"retention_millis":3600000},
