@@ -4,6 +4,7 @@
 # Configure exclusive authenticated Push ingress and FLINT_PUSH_AUTH=ingress.
 # Whistle authenticates with Google ID tokens. Bind this existing Kubernetes
 # ServiceAccount to an identity allowed to invoke only the intended Worker.
+# Grant the publisher identity only to Flint Server. All three roles use Document.
 # Add flashlight-ca.pem (Document) and whistle-ca.pem (publisher and operator)
 # to the server TLS Secret. Keep client-ca.pem for Searchlight.
 namespace: flint

@@ -24,13 +24,14 @@ work=$(mktemp -d)
 kubectl --context "$ctx" create namespace "$ns"
 bash deploy/helm/test-pki.sh "$ctx" "$ns" car "$work/pki"
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
-helm install car carabiner/carabiner --version 0.1.0 --kube-context "$ctx" -n "$ns" \
+helm repo update carabiner
+helm install car carabiner/carabiner --version 0.2.0 --kube-context "$ctx" -n "$ns" \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
 go build -o "$work/smoke" ./deploy/helm/smoke
 for mode in write read deny; do
   bash deploy/helm/probe.sh "$ctx" "$ns" car "$work/pki" "$work/smoke" service/car "$mode" trial001
 done
-helm upgrade car carabiner/carabiner --version 0.1.0 --kube-context "$ctx" -n "$ns" \
+helm upgrade car carabiner/carabiner --version 0.2.0 --kube-context "$ctx" -n "$ns" \
   --set initialize=false --wait --timeout 15m
 kubectl --context "$ctx" -n "$ns" rollout status deployment/car
 ```
@@ -53,8 +54,9 @@ is `bash deploy/helm/kind-smoke.sh` with Docker and kind 0.33.0.
 ```mermaid
 flowchart LR
   subgraph Run["Cloud Run · planned"]
-    S["Flint Server + init<br/>Document client"]
-    W["Flint Worker<br/>Document + publisher clients"]
+    S["Flint Server<br/>Document + publisher clients"]
+    W["Flint Worker<br/>Document client"]
+    I["Flint init<br/>Document client"]
   end
   subgraph K["GKE Autopilot"]
     L["Internal TCP 8443<br/>TLS passthrough"]
@@ -69,6 +71,7 @@ flowchart LR
   end
   S -->|mTLS through VPC| L
   W -->|mTLS through VPC| L
+  I -->|mTLS through VPC| L
   A -.->|Whistle Push + Google ID token| W
 ```
 
@@ -84,7 +87,7 @@ overlap. A Pod count does not determine issuance volume.
 | Hitch PKI | Three per-Store Secrets and one coordinator Secret per product | Hitch requires `hitch://store/I` and `hitch://coordinator/PRODUCT`. Use a private issuer supporting these exact URI SANs. |
 | Serving CA | API server Secret shared across replicas | Include the Kubernetes Service DNS and the private name used from Cloud Run. Distribute its public roots to the probe and clients. |
 | Probe CA | Readiness container in each API Pod | The probe URI receives no application grants. |
-| Document and publisher CAs | Separate Secret Manager versions mounted by Flint | The Server, Worker and init use Document. Only the Worker needs the publisher key. Mount separate trusted CA bundles for these roles in Carabiner. |
+| Document and publisher CAs | Separate Secret Manager versions mounted by Flint | The Server, Worker and init use Document. Only the Server needs the publisher key. Mount separate trusted CA bundles for these roles in Carabiner. |
 
 Google Certificate Authority Service accepted the serving and SPIFFE
 client CSRs. It rejected the single-label URI authority in
@@ -139,13 +142,16 @@ public Service or terminate mTLS at an HTTP proxy.
 
 ## Flint profile
 
-Use the [Flint contract](https://github.com/anaregdesign/flint/blob/2eb7d27958add640921eda281d2e6ff7c5e293cf/docs/carabiner.md)
-and its [deployment requirements](https://github.com/anaregdesign/flint/blob/2eb7d27958add640921eda281d2e6ff7c5e293cf/deploy/kubernetes/README.md).
+Chart 0.2.0 follows [Flint #82](https://github.com/anaregdesign/flint/issues/82).
+The Flint profile requires a fresh Flashlight Namespace and Whistle Keyspace.
+Provision empty storage and migrate explicitly when changing an existing deployment.
+The previous chart pins different product manifests.
+
 Set `FLINT_CARABINER_URL=https://carabiner.example.internal:8443`,
 `FLINT_NAMESPACE=flint` and `FLINT_CARABINER_CA_FILE` on all Flint roles.
 Use one verified URI per client leaf and grant each Cloud Run identity
-access only to its own Secret Manager files. Keep the publisher credential
-out of the Server and the init Job. Flint needs no Hitch private keys.
+access only to its own Secret Manager files. Mount the publisher credential
+only on Flint Server. Flint needs no Hitch private keys.
 
 1. Provision fresh storage and the [chart Secrets](carabiner/README.md#identity-and-persistent-state).
    Use the distinct URIs in [flint.yaml](flint.yaml). The Searchlight
@@ -156,28 +162,30 @@ out of the Server and the init Job. Flint needs no Hitch private keys.
    HTTPS Worker origin as the ID token audience. Verify token issuance,
    [Cloud Run authentication](https://docs.cloud.google.com/run/docs/authenticating/service-to-service)
    and ingress routing before enabling production writes.
-3. Restrict Push to that caller. Restrict `/wake` separately to the Flint
-   Server and preserve its own Authorization header. Service-wide invoker
-   permission alone does not enforce path isolation. Use authenticated
-   route-specific ingress for `FLINT_PUSH_AUTH=ingress`, prevent bypass,
-   disable automatic Push retries at proxies and provide CPU for work
-   after responses. Keep the Worker ready for the 20-second Push deadline.
+3. Restrict Push to that caller. Set `FLINT_PUSH_AUTH=ingress` only on
+   the Worker behind exclusive authenticated ingress. Prevent bypass
+   and disable automatic Push retries at proxies. Budget for cold starts
+   within the 20-second Push deadline. Flush durable progress before replying.
 4. Set WORKER_URL to the Worker's canonical HTTPS run.app origin without
    a trailing slash. Supply the same files on every upgrade. Inspect
    initialization before starting the issuer.
 
 ```sh
-helm install car carabiner/carabiner --version 0.1.0 -n backend \
+helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
+helm repo update carabiner
+helm install car carabiner/carabiner --version 0.2.0 -n backend \
   -f deploy/helm/flint.yaml -f private.yaml --set-string flint.workerOrigin="$WORKER_URL" \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
-helm upgrade car carabiner/carabiner --version 0.1.0 -n backend \
+helm upgrade car carabiner/carabiner --version 0.2.0 -n backend \
   -f deploy/helm/flint.yaml -f private.yaml --set-string flint.workerOrigin="$WORKER_URL" \
   --set initialize=false --wait --timeout 15m
 ```
 
-Flashlight initializes `by_expiry` and `by_audit_expiry`. Whistle configures
-five Push routes and five redrive topics. Only reconciliation has a
-30-second tick. Run the matching Flint initializer exactly once for the
-new issuer, preserve its deployment history and check both index probes.
-Qualify all five deliveries and the wake route before serving users.
+The Flashlight initializer enables Document TTL for the `flint` collection
+and creates `by_expiry` and `by_audit_expiry`. Whistle routes `mail.auth`,
+`mail.notification`, `events` and `purge` to the matching Worker Push paths.
+Each subscription has a private redrive topic and a limit of 65,535 durable
+continuations. No periodic Push is configured. Run the matching Flint initializer
+once for the new issuer, preserve its deployment history and check both index
+probes. Qualify all four deliveries and a cold start before serving users.
 The chart does not install Flint or manage its signing keys.

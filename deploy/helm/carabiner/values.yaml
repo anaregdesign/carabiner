@@ -13,8 +13,8 @@ flint:
 
 carabiner:
   replicas: 2
-  # v0.5.0
-  image: ghcr.io/anaregdesign/carabiner@sha256:25b35e2f8f87033cb144d50158acf9706fc35d72bf521f9b8e66187646622898
+  # v0.6.0
+  image: ghcr.io/anaregdesign/carabiner@sha256:edc709a9e1a45c82822650dfe19916552dcc7c0b47a94ea6beebeb138d69898e
   resources:
     requests: {cpu: 500m, memory: 1536Mi}
 
@@ -35,4 +35,5 @@ probe:
 searchlight:
   image: ghcr.io/anaregdesign/searchlight@sha256:3f1be0f36bb57ed42d065b95823e381b5fde8e87796958fbe1a4bb0cc7fa8115
 flashlight:
-  image: ghcr.io/anaregdesign/flashlight@sha256:ae46ae8c98de37d34865c0a14ddfc3a6345e8ce902dedfe305d6647116ff91e3
+  # v0.21.0
+  image: ghcr.io/anaregdesign/flashlight@sha256:39e7060a9c8f481cc876f01139e58da556525b1c9554897ef7ff9f628c014959

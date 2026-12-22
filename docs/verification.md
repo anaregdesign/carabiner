@@ -87,6 +87,22 @@ comparisons and kind deployment. GKE checks are manual.
 | CAR-HA-03 | jobs_iff, upgradeSafe and boundaries constrain the install decision. | kind-smoke.sh tests first install, upgrade without bootstrap permissions, replacement, quorum, reuse of exact claims and data. | The operator must establish freshness, compatible manifests and recoverability. No claim about replay of an ambiguous initializer, rollback to a bootstrap revision or recovery from destroyed disks. |
 | CAR-HA-04 | The executable decision functions produce ChartTrace.lean rows. | check.py compares all 24 combinations of six replica counts, both initialization choices and both Helm operations with helm template. It also corrupts an anti-affinity selector. check_flint.py exercises three renders and nine invalid inputs. | Python, the template engine and Kubernetes admission are outside Lean. Public availability and archive integrity require a separate release check. |
 
+For 0.2.0 the Flint render checks require Document TTL on initialization, four
+Push subscriptions with 65,535 continuations each, no periodic or assignment
+ticks, and matching Store policies for four source and four redrive topics.
+The generic profile omits both options. These offline checks cover deployment
+settings only.
+
+A separate isolated three-Store trial used the rendered product settings
+with test certificates, matching coordinator grants and a local Google
+metadata stub. The Flashlight initializer accepted both indexes and TTL.
+The combined host reclaimed the expired test document and kept the two
+controls. Two serving replicas then published and read back one synthetic
+message per route across replicas. This trial did not exercise Google ID
+tokens, live Worker delivery or Cloud Run networking.
+
+### Historical qualification for chart 0.1.0
+
 The 0.1.0 qualification used Carabiner v0.5.0 and Hitch Store v0.23.1.
 A first trial exposed early API startup before index creation. An early
 upgrade removed the ServiceAccount while a controller retained its name.
