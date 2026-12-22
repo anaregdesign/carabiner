@@ -116,11 +116,32 @@ func prepare(t *testing.T) {
 	di := []doc.IndexDefinition{{Collection: "tickets", Name: "by_status", Fields: []doc.IndexField{{Path: []string{"status"}, Type: doc.StringField}}, Async: true, Count: true}}
 	feed := &doc.ChangeFeed{Topic: "changes", Partitions: 1, Collections: []string{"tickets"}}
 	check(t, fs.Initialize(ctx, space, di, feed))
-	m := settings()
-	m["CARABINER_MODE"] = "worker"
-	m["CARABINER_WORKERS"] = "flashlight,searchlight"
+}
+
+// Set all three roles on one pool. The projection partition is statically
+// bound. Its event path must progress alongside both aggregate Receivers.
+func mixed(m map[string]string, mode string) {
+	m["CARABINER_MODE"] = mode
+	m["CARABINER_WORKERS"] = "whistle,searchlight,flashlight"
+	m["CARABINER_POOL_WORKERS"] = "1"
+	m["CARABINER_POOL_STREAMS"] = "1"
+	m["CARABINER_POOL_RECEIVERS"] = "2"
 	m["FLASHLIGHT_PROJECTION_CONSUMER"] = "projector"
 	m["FLASHLIGHT_PROJECTION_PARTITION"] = "0"
+	m["SEARCHLIGHT_MAINTENANCE_CONSUMER"] = "maintenance-" + mode
+	if mode == "all" {
+		for key, value := range m {
+			if strings.HasPrefix(key, "FLASHLIGHT_HITCH_") || strings.HasPrefix(key, "FLASHLIGHT_PROJECTION_") || key == "FLASHLIGHT_NAMESPACES" {
+				m["WORKER_"+key] = value
+			}
+		}
+	}
+}
+
+func independent(t *testing.T) {
+	m := settings()
+	mixed(m, "worker")
+	m["CARABINER_WORKERS"] = "flashlight,searchlight"
 	launch(t, m)
 }
 
@@ -198,7 +219,7 @@ func standalone(t *testing.T) target {
 
 // Confirm an independent maintenance process settled the actual notification.
 // The fixture has one writer and one changed head per Write.
-func maintenance(t *testing.T, want uint64) {
+func maintenance(t *testing.T, want uint64, owner string) {
 	cli := store(t, "searchlight")
 	defer cli.Close()
 	space, e := cli.Keyspace("searchlight.flint")
@@ -208,11 +229,11 @@ func maintenance(t *testing.T, want uint64) {
 	for {
 		state, e := space.Inspect(ctx, hitch.Subscription{TopicID: "searchlight-maintenance", Group: "searchlight-maintain"})
 		check(t, e)
-		if state.NextOffset == want && state.EndOffset == want {
-			t.Log("independent maintenance worker acknowledged through offset", want)
+		if state.NextOffset == want && state.EndOffset == want && state.Owner == owner {
+			t.Log("assigned maintenance worker", owner, "acknowledged through offset", want)
 			return
 		}
-		if state.EndOffset != want {
+		if state.EndOffset > want {
 			t.Fatalf("notification count %d, expected %d", state.EndOffset, want)
 		}
 		select {

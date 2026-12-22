@@ -21,7 +21,7 @@ jobs:
   verify:
     name: Check Go, TLS, failover and product clients
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -48,6 +48,10 @@ jobs:
           docker cp "$container":/carabiner "$RUNNER_TEMP/carabiner"
           docker rm "$container"
           CARABINER_BINARY="$RUNNER_TEMP/carabiner" bash integration/run.sh both
+      - name: Qualify CAR-SCALE-01 through CAR-SCALE-04 on nine Stores
+        run: |
+          CARABINER_BINARY="$RUNNER_TEMP/carabiner" bash scripts/scale-host.sh
+          CARABINER_MEASURE=1 bash scripts/scale-host.sh
 
   proofs:
     name: Check contract, Lean proofs and implementation traces

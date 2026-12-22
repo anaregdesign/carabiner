@@ -16,12 +16,12 @@ For a deployment with preprovisioned storage and keys, see the [RPC settings](de
 
 ~~~sh
 docker run --rm --network backend -p 8443:8443 --env-file deploy/serve.env \
-  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.4.0
+  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.5.0
 docker run --rm --network backend --env-file deploy/worker.env \
-  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.4.0
+  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.5.0
 ~~~
 
-Provision each index with the Searchlight initialization command before starting replicas. In this example, first configure a one-partition Hitch Topic named `searchlight-maintenance` in `searchlight.flint` for both indexes with publisher and `searchlight-maintain` Group grants. Apply [the product's maintenance policy](https://github.com/anaregdesign/searchlight/blob/server/v0.8.0/docs/maintenance.md) and match its registration on every writer and worker. The cursor key is a shared 32-byte file across serving replicas.
+Provision each index with the Searchlight initialization command before starting replicas. In this example, first configure a one-partition Hitch Topic named `searchlight-maintenance` in `searchlight.flint` for both indexes with publisher and `searchlight-maintain` Group grants. Apply [the product's maintenance policy](https://github.com/anaregdesign/searchlight/blob/server/v0.9.0/docs/maintenance.md) and match its registration on every writer and worker. The cursor key is a shared 32-byte file across serving replicas.
 
 ## Configure the role
 
@@ -33,19 +33,21 @@ Provision each index with the Searchlight initialization command before starting
 | `CARABINER_LISTEN_ADDR` | Defaults to `:8443`. Use a numeric port from 1 through 65535. |
 | `CARABINER_TLS_CERT_FILE`, `CARABINER_TLS_KEY_FILE` | Required PEM server chain and key when serving. |
 | `CARABINER_TLS_PROBE_CA_FILE`, `CARABINER_TLS_PROBE_CLIENT_URIS` | Required probe trust bundle and JSON array of exact client URIs when serving. |
+| `CARABINER_STARTUP_TIMEOUT` | Positive Go duration, default `60s`. One deadline covers configuration, product startup, registration and listener binding. |
+| `CARABINER_POOL_RECEIVERS` | Process-wide Receiver limit for background work, default `2`. Set `0` to disable Receivers. |
 | `CARABINER_PROBE_TIMEOUT`, `CARABINER_SHUTDOWN_TIMEOUT` | Positive Go durations. Defaults are `2s` shared across readiness checks and `10s` for graceful shutdown. |
 
-The host creates one [Camp worker pool](https://github.com/anaregdesign/camp/tree/v0.3.0/workerpool) when background work is enabled. Each product registers tasks on that pool. Set positive integer limits per process. Defaults are `CARABINER_POOL_WORKERS=8`, `CARABINER_POOL_STREAMS=4`, `CARABINER_POOL_CONTROLS=4`, `CARABINER_POOL_QUEUE=1024`, `CARABINER_POOL_REGISTRATIONS=65536` and `CARABINER_POOL_BYTES=268435456`. The byte limit accounts for declared task costs. Provision memory for clients and RPCs separately.
+The host creates one [Camp worker pool](https://github.com/anaregdesign/camp/tree/v0.4.0/workerpool) when background work is enabled. Each product registers tasks on that pool. Set positive integer limits per process. Defaults are `CARABINER_POOL_WORKERS=8`, `CARABINER_POOL_STREAMS=4`, `CARABINER_POOL_CONTROLS=4`, `CARABINER_POOL_QUEUE=1024`, `CARABINER_POOL_REGISTRATIONS=65536` and `CARABINER_POOL_BYTES=268435456`. The byte limit accounts for declared task costs. Provision memory for clients and RPCs separately.
 
-Whistle registers a single receiver for the whole runtime in `worker` and `all` when selected. Camp reserves one dedicated slot and charges the declared bytes. Leave room in `CARABINER_POOL_BYTES` for that reservation and the largest other task together. The receiver does not occupy a worker or ordinary stream slot while waiting. The `serve` role never opens it. Hitch SDK groups the [SubscribeMany](https://github.com/anaregdesign/hitch/blob/v0.22.0/docs/design/subscribe-many.md) members by Store. Namespace and partition counts affect membership data and registration capacity. They do not multiply resident receivers. See [CAR-12](docs/contract.md#car-12) and the [checks](docs/verification.md).
+For [combined hosting](docs/scale.md), reserve one Receiver each for Whistle delivery, notification-enabled Searchlight maintenance and managed Flashlight projection. The default fits the first two plus static Flashlight projection. Set `CARABINER_POOL_RECEIVERS=3` to run all three managed workloads. Serving alone creates no pool. Waiting Receivers consume their own slots and declared bytes. The sum of those bytes and the largest ordinary task must fit `CARABINER_POOL_BYTES` before admission. Increasing Namespace count changes membership, registration and memory needs while the number of Receivers stays fixed.
 
-Whistle charges 8 MiB for its receiver, including a 4 MiB body window for at most eight outstanding events. Up to 8,192 members can share the set, subject to the product limits and the host registration budget. The set needs at least one frame per routed Store. Ensure its assignments map to **at most eight distinct destination Stores** at activation and after leader changes. The limit applies to the active routes of this receiver, independently of the total number of Stores in the cluster or RPC replicas. An oversized route plan fails the worker. See the [Whistle receiver contract](https://github.com/anaregdesign/whistle/blob/server/v0.13.0/docs/receiver.md).
+Whistle reserves 8 MiB, including a 4 MiB body window for at most eight outstanding events. The Hitch SDK groups assigned [SubscribeMany](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/design/subscribe-many.md) members by destination. Frame credits can circulate among more than eight Stores. The independent physical stream, metadata and registration limits still apply. See the [Whistle receiver contract](https://github.com/anaregdesign/whistle/blob/server/v0.14.0/docs/receiver.md) and [verification](docs/verification.md).
 
 When using worker mode omit all listener and probe TLS settings. Do not set standalone product listener addresses or serving certificates. Product parsers validate their own remaining settings.
 
-* [Whistle](https://github.com/anaregdesign/whistle/blob/server/v0.13.0/docs/configuration.md) requires Hitch Direct, `WHISTLE_NAMESPACES` with explicit names, the complete messaging policy, caller trust roots and Topics. Use URI grants for publication. Push destinations keep their own credentials. Whistle owns subscription leases, due times, retries and recovery. One manifest can remain after failed startup.
-* [Searchlight](https://github.com/anaregdesign/searchlight/blob/server/v0.8.0/docs/configuration.md) accepts multiple entries in `SEARCHLIGHT_INDEXES` with an explicit `namespace` and local `name`. Enable `maintenance_events` per index after provisioning Hitch PubSub. Maintenance reconciles on startup, after missed notifications and for time-dependent cleanup.
-* [Flashlight](https://github.com/anaregdesign/flashlight/blob/server/v0.19.0/docs/configuration.md) serves `FLASHLIGHT_NAMESPACES`, a JSON array of initialized names. Use a unique `FLASHLIGHT_PROJECTION_CONSUMER` for each projection replica and either a static partition or a managed principal. Prefix every projection setting with `WORKER_` when combined with serving, including its Hitch settings. In worker mode use the product's normal names.
+* [Whistle](https://github.com/anaregdesign/whistle/blob/server/v0.14.0/docs/configuration.md) requires Hitch Direct, either `WHISTLE_NAMESPACES` or `WHISTLE_NAMESPACES_FILE` with explicit names, the complete messaging policy, caller trust roots and Topics. Use URI grants for publication. Push destinations keep their own credentials. Whistle owns subscription leases, due times, retries and recovery. One manifest can remain after failed startup.
+* [Searchlight](https://github.com/anaregdesign/searchlight/blob/server/v0.9.0/docs/configuration.md) accepts multiple entries in `SEARCHLIGHT_INDEXES` with an explicit `namespace` and local `name`. Enable `maintenance_events` per index after provisioning Hitch PubSub. Maintenance reconciles on startup, after missed notifications and for time-dependent cleanup.
+* [Flashlight](https://github.com/anaregdesign/flashlight/blob/server/v0.20.0/docs/configuration.md) serves `FLASHLIGHT_NAMESPACES`, a JSON array of initialized names. Use a unique `FLASHLIGHT_PROJECTION_CONSUMER` for each projection replica and either a static partition or a managed principal. Prefix every projection setting with `WORKER_` when combined with serving, including its Hitch settings. In worker mode use the product's normal names.
 
 ## Namespaces and storage
 
@@ -62,11 +64,11 @@ curl --fail --silent --show-error --cacert server-ca.pem --cert probe.crt --key 
   https://api.example.org:8443/readyz
 ~~~
 
-For scheduled maintenance, keep a replacement Worker available and use Hitch v0.22.0 with the matching Whistle policy. No discovery service is embedded. A separate `serve` replica can keep serving requests throughout a Worker rollout.
+For scheduled maintenance, keep a replacement Worker available and use Hitch v0.23.1 with the matching Whistle policy. No discovery service is embedded. A separate `serve` replica can keep serving requests throughout a Worker rollout.
 
 Remove a replica from discovery and send SIGTERM. Give the process more time than the shutdown timeout. The host bounds the header read to 5s, request read to 10s, unary response write to 35s and idle time to 60s. Flashlight resets its deadline for each stream write and flush. Watchers should reconnect from their last acknowledged position. Reconcile any uncertain mutation by product ID or version before retrying. A worker crash or expired shutdown budget exits nonzero.
 
-The host stops admission through Camp, lets active work finish and calls Whistle's `ReleaseAssignments` after joining users and before closing clients. With the default 10s budget the host asks any remaining workers to cancel after 9s. A handoff error also fails shutdown. If a process disappears, Hitch can retain its assignment until lease expiry. Keep delivery handlers idempotent. The [handoff rules](docs/contract.md#car-11) cover normal shutdown, failures and timeouts.
+The host stops admission through Camp, lets active work finish and calls `ReleaseAssignments` on participating Whistle and Searchlight runtimes concurrently after all users have joined and before closing clients. Each call receives the same remaining deadline. Measure handoff at your scope count and increase `CARABINER_SHUTDOWN_TIMEOUT` if needed. With the default 10s budget the host asks any remaining workers to cancel after 9s. A handoff error also fails shutdown. If a process disappears, Hitch can retain its assignment until lease expiry. Keep delivery handlers idempotent. The [handoff rules](docs/contract.md#car-11) cover normal shutdown, failures and timeouts.
 
 ## Replace a replica
 

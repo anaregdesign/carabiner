@@ -436,7 +436,7 @@ func TestCombined(t *testing.T) {
 	}
 	prepare(t)
 	if mode != "standalone" {
-		if !t.Run("namespaces", namespaces) {
+		if !t.Run("budget", rejectUnderbudget) || !t.Run("namespaces", namespaces) {
 			t.FailNow()
 		}
 	}
@@ -449,17 +449,22 @@ func TestCombined(t *testing.T) {
 			continue
 		}
 		if !t.Run(v.name, func(t *testing.T) {
+			owner := "maintenance-all"
+			if v.name == "standalone" {
+				independent(t)
+				owner = "maintenance-worker"
+			}
 			h := v.start(t)
 			deny(t, h)
 			records(t, h, v.name)
 			offset++
-			maintenance(t, offset)
+			maintenance(t, offset, owner)
 			messaging(t, h.url["whistle"], v.name)
 			inventory(t, h)
 			if h.shared {
 				node(t, h.url["whistle"], "write")
 				offset++
-				maintenance(t, offset)
+				maintenance(t, offset, owner)
 			}
 			restart(t, h, v.start, v.name)
 		}) {

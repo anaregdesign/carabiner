@@ -13,7 +13,7 @@ run_cmd do
       `Host.denial, `Host.afterDrain, `Host.success, `Host.encode_exact, `Host.no_collision, `Host.exact_bytes,
       `Host.conflict, `Host.share, `Host.duplicate, `Host.staleActivation, `Host.separate, `Host.noOvercommit,
       `Host.workerExit, `Host.late, `Host.noMutation, `Host.positive, `Host.handoff_iff, `Host.afterFault, `Host.joinsCommute, `Host.normalHandoff, `Host.lossVisible, `Host.receiverFixed, `Host.serveNoConsumer, `Host.receiverHeadroom,
-      `Host.receiverAccepted, `Host.receiverScale] do
+      `Host.receiverAccepted, `Host.receiverScale, `Host.combinedOrder, `Host.combinedBounds, `Host.startupStrict, `Host.noReset] do
     unless (env.find? required).any (·.isTheorem) do
       throwError "Missing host theorem {required}"
   let mut thms : Nat := 0

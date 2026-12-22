@@ -45,16 +45,24 @@ func replica(t *testing.T, port int, mode string) target {
 
 	m := settings()
 	m["CARABINER_MODE"] = mode
-	m["CARABINER_POOL_STREAMS"] = "1"
+	if mode == "all" {
+		mixed(m, mode)
+	} else {
+		m["CARABINER_POOL_RECEIVERS"] = "0"
+	}
 	return startWith(t, m, addr)
 }
-func startWith(t *testing.T, m map[string]string, addr string) target {
-	url := "https://" + addr
+func listenerSettings(m map[string]string, addr string) {
 	m["CARABINER_LISTEN_ADDR"] = addr
 	m["CARABINER_TLS_CERT_FILE"] = "/test/server/cert.pem"
 	m["CARABINER_TLS_KEY_FILE"] = "/test/server/key.pem"
 	m["CARABINER_TLS_PROBE_CA_FILE"] = "/test/probe/ca.pem"
 	m["CARABINER_TLS_PROBE_CLIENT_URIS"] = `["spiffe://test/probe"]`
+}
+
+func startWith(t *testing.T, m map[string]string, addr string) target {
+	url := "https://" + addr
+	listenerSettings(m, addr)
 	stop, done := launch(t, m)
 	c := client(t, "probe")
 	for end := time.Now().Add(24 * time.Second); ; {

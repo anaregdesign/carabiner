@@ -1,6 +1,6 @@
-# Verification record for v0.4.0
+# Verification record for v0.5.0
 
-[Issue 8](https://github.com/anaregdesign/carabiner/issues/8) adds the shared Whistle receiver. [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) extends [Issue 3](https://github.com/anaregdesign/carabiner/issues/3) with planned shutdown and handoff. Each CI run checks the commit that it builds with the [contract](contract.md), Lean 4.36.0 and Go 1.26.11. The dependency versions and hashes are in go.mod and go.sum. Integration uses the matching clients, the executable from the image and three isolated Hitch Stores. The standalone commands use the same versions.
+[Issue 11](https://github.com/anaregdesign/carabiner/issues/11) covers [multi-product hosting](scale.md). [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) adds the shared Whistle receiver. [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) extends [Issue 3](https://github.com/anaregdesign/carabiner/issues/3) with planned shutdown and handoff. Each CI run checks the commit that it builds with the [contract](contract.md), Lean 4.36.0 and Go 1.26.11. The dependency versions and hashes are in go.mod and go.sum. Integration uses the matching clients, the executable from the image and three isolated Hitch Stores. The standalone commands use the same versions.
 
 ~~~sh
 export GOWORK=off
@@ -10,6 +10,8 @@ go vet ./...
 go test -race -count=1 ./...
 bash scripts/verify.sh
 bash integration/run.sh both
+bash scripts/scale-host.sh
+CARABINER_MEASURE=1 bash scripts/scale-host.sh
 ~~~
 
 Set `CARABINER_BINARY` to test an existing Linux executable for the Docker host architecture. The fixture needs a local Docker socket, Bash, OpenSSL, Node and npm. Use `CHECK_SUBNET` to select an unused private subnet. The fixture tests actual TLS and delivery. The race detector covers the local Go tests. The Node SDK source revisions are pinned in [node.sh](../integration/node.sh).
@@ -32,14 +34,23 @@ Set `CARABINER_BINARY` to test an existing Linux executable for the Docker host 
 | CAR-10 | separate, exact and unique | One principal, two Namespaces, four indexes, 16 query combinations and replacement of a serving replica | External discovery, stable configuration and shared storage | Production load balancers, Kubernetes scheduling and autoscaler capacity |
 | CAR-11 | handoff_iff, afterFault, joinsCommute, normalHandoff and lossVisible | TestHandoffOracle, TestJoinedHandoff and checkHandoff in TestCombined | Whistle joins its work and Hitch fences old epochs | Timing during network partitions and arbitrary shutdown interleavings |
 | CAR-12 | receiverFixed, serveNoConsumer, receiverHeadroom, receiverAccepted and receiverScale | TestReceiverOracle, TestWaitingReceiver and the Whistle handoff fixture with two Namespaces and three source partitions | Whistle registers exactly one aggregate task, Camp checks its reservation, Hitch bounds each physical stream | General transport liveness, end-to-end fairness and a fixed memory footprint for membership data |
+| CAR-SCALE-01 | combinedBounds, combinedOrder | TestCombinedBudget, TestCombined, TestNineStores | Cost declarations | Total process memory bound |
+| CAR-SCALE-02 | startupStrict, noReset | TestStartupBoundary, TestStartupRollback | Cooperative cancellation | Elapsed time of a stuck system call |
+| CAR-SCALE-03 | handoff_iff, joinsCommute, afterFault | TestProductHandoff, TestHTTP2ResetBlocksHandoff, TestListenerCloseErrorJoinsAndCloses, TestNineStores, TestScopeQualification | Durable assignment fencing | Recovery SLA across clusters |
+| CAR-SCALE-04 | receiverScale, combinedBounds | TestReceiverOracle, TestScopeQualification | Pinned Go toolchain for sampling | Fleet capacity |
+
 
 TestCombined starts both standalone and shared configurations in sequence. After the shared writes, the fixture starts a second RPC replica, drains the original with an active Pull and watch, then reads from the survivor and acknowledges the redelivered event. The fixture inspects the Whistle source assignment on Hitch before and after shutdown. It requires an empty owner, zero lease, increased epoch and no cursor regression. Two worker processes then start in succession. The replacement must take ownership within eight seconds and deliver through the live RPC peer. Stopping it must clear the assignment again. The standalone clients subsequently read the shared writes. Node checks the write and delivery paths and reads through the surviving replica. See [Flint 72](https://github.com/anaregdesign/flint/issues/72) for a downstream deployment.
+
+The [scale oracle](../formal/Scale.lean) produces 360 budget vectors, each tried in all six registration orders, and 60 startup vectors checked with a controlled clock. The nine-Store test provisions external routing and changes ownership with an operator identity. For a fixed local network, set `CARABINER_TEST_SUBNET` to an unused private /27.
+
+The measurement mode also runs the real host in a test process. It includes product configuration, HTTP and mTLS in time from startup to first confirmed Whistle ACK. It verifies the durable transport cursor separately. One public Job partition and one private redrive partition contribute two scopes. The measurement captures active SDK reader stacks at the first ACK and samples Go heap and goroutines every 25 ms through shutdown. The heap includes the test client and observer. A shutdown follows the first confirmed position, so this measures neither time for every idle assignment to open nor the cost of releasing every possible lease. The 1 ns deadline run exits in a separate process. Its successor checks a live prior lease, a greater epoch and preserved progress. Fresh runs use separate Namespaces.
 
 ## Review procedure
 
 [Receiver.lean](../formal/Receiver.lean) generates 432 cases with three roles, three membership sizes, two registration multiplicities and varying byte limits. TestReceiverOracle compares host registration and rollback with the real Camp pool in both registration orders. A test runtime supplies the task costs. TestWaitingReceiver holds the receiver with 1, 16 and 128 members under a single worker slot. It wakes another product, checks idle readiness and verifies join before close. These tests use controlled product registrations. TestCombined exercises the actual Whistle implementation with the same Topic and Group names under `flint` and `shop`. It checks the source leases after worker replacement, with one ordinary stream slot.
 
-For the product-level evidence see [Camp #7](https://github.com/anaregdesign/camp/issues/7), [Whistle #51](https://github.com/anaregdesign/whistle/issues/51), [Hitch #199](https://github.com/anaregdesign/hitch/issues/199) and [Flint #76](https://github.com/anaregdesign/flint/issues/76).
+For the current scale tests see [Camp #9](https://github.com/anaregdesign/camp/issues/9), [Whistle #54](https://github.com/anaregdesign/whistle/issues/54), [Hitch #208](https://github.com/anaregdesign/hitch/issues/208), [Searchlight #23](https://github.com/anaregdesign/searchlight/issues/23), [Flashlight #148](https://github.com/anaregdesign/flashlight/issues/148) and [Flint #78](https://github.com/anaregdesign/flint/issues/78). Earlier product-level checks are recorded in [Camp #7](https://github.com/anaregdesign/camp/issues/7), [Whistle #51](https://github.com/anaregdesign/whistle/issues/51), [Hitch #199](https://github.com/anaregdesign/hitch/issues/199) and [Flint #76](https://github.com/anaregdesign/flint/issues/76).
 
 [Handoff.lean](../formal/Handoff.lean) enumerates 64 combinations of planned stop, worker selection, pool failure, expiry, release failure and close failure after joining the RPC server and pool. [TestHandoffOracle](../internal/host/handoff_test.go) calls the shutdown path and compares invocation and exit status. TestJoinedHandoff separately uses a real pool with a controlled clock, including a worker that returns after the deadline. The Lean model treats completion observations as inputs. Go tests check the order of those observations.
 
