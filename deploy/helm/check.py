@@ -1,0 +1,293 @@
+"""Compare CAR-HA-01..04 with live Helm renders of the directory or a release archive."""
+import argparse
+import json
+import re
+import subprocess
+from itertools import product
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+PRODUCTS = ("whistle", "searchlight", "flashlight")
+HOSTS = [f"ha-store-{i}-0.ha-peer.check.svc.cluster.local" for i in (1, 2, 3)]
+SEEDS = ",".join(f"{i}=https://{host}:8443" for i, host in enumerate(HOSTS, 1))
+APP = "spiffe://carabiner.local/app"
+PROBE = "spiffe://carabiner.local/probe"
+
+
+def render(chart, *flags, rejection=None, release="ha"):
+    cmd = ["helm", "template", release, chart, "--namespace", "check", *flags]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    if rejection:
+        assert result.returncode == 1 and re.search(rejection, result.stderr, re.I), (
+            flags, "expected rejection", rejection, result.stderr)
+        return
+    assert result.returncode == 0, (flags, result.stderr)
+    assert "PRIVATE KEY" not in result.stdout
+    resources = {}
+    for obj in yaml.safe_load_all(result.stdout):
+        group = resources.setdefault(obj["kind"], {})
+        name = obj["metadata"]["name"]
+        assert name not in group, ("duplicate", obj["kind"], name)
+        group[name] = obj
+    return resources
+
+
+def named(items):
+    result = {item["name"]: item for item in items}
+    assert len(result) == len(items), "duplicate name"
+    return result
+
+
+def environment(container):
+    return {k: v.get("value", v.get("valueFrom")) for k, v in named(container["env"]).items()}
+
+
+def selectors(resources, kind, service, budget, component):
+    labels = {"app.kubernetes.io/name": "carabiner", "app.kubernetes.io/instance": "ha",
+              "app.kubernetes.io/component": component}
+    assert resources["Service"][service]["spec"]["selector"] == labels
+    pdb = resources["PodDisruptionBudget"][budget]["spec"]
+    assert pdb["selector"] == {"matchLabels": labels}
+    for workload in resources[kind].values():
+        spec = workload["spec"]
+        template = spec["template"]
+        assert spec["selector"] == {"matchLabels": template["metadata"]["labels"]}
+        assert labels.items() <= template["metadata"]["labels"].items()
+        affinity = template["spec"]["affinity"]["podAntiAffinity"]
+        # The selector must include every sibling in this release and tier.
+        assert affinity["requiredDuringSchedulingIgnoredDuringExecution"] == [{
+            "topologyKey": "kubernetes.io/hostname", "labelSelector": {"matchLabels": labels}}]
+    return pdb
+
+
+def pod(spec, permissions):
+    template = spec["template"]["spec"]
+    assert template["automountServiceAccountToken"] is False
+    assert template["securityContext"]["runAsNonRoot"] is True
+    volumes = named(template["volumes"])
+    for volume in volumes.values():
+        if volume["name"] == "bootstrap-api":
+            assert "wait-for-initialization" in permissions
+            assert any("serviceAccountToken" in source for source in volume["projected"]["sources"])
+        else:
+            assert set(volume) in ({"name", "secret"}, {"name", "configMap"})
+    containers = named(template["containers"] + template.get("initContainers", []))
+    assert containers.keys() == permissions.keys()
+    for name, c in containers.items():
+        assert re.fullmatch(r"[^@\s]+@sha256:[a-f0-9]{64}", c["image"]), c["image"]
+        assert c["securityContext"]["allowPrivilegeEscalation"] is False
+        assert "envFrom" not in c
+        for var in c.get("env", []):
+            if "secretKeyRef" in var.get("valueFrom", {}):
+                assert name == "store" and var["name"] == "HITCH_CLUSTER_INCARNATION"
+        mounted = {}
+        for mount in c.get("volumeMounts", []):
+            volume = volumes.get(mount["name"], {})
+            if mount["name"] == "bootstrap-api":
+                assert name == "wait-for-initialization" and mount["readOnly"]
+            if "secret" in volume:
+                assert mount["readOnly"] and volume["secret"]["defaultMode"] == 0o440
+                mounted[mount["mountPath"]] = volume["secret"]["secretName"]
+        assert mounted == permissions[name], (name, mounted)
+    return containers
+
+
+def direct(env, product):
+    prefix = product.upper() + "_HITCH_"
+    assert env[prefix + "MODE"] == "direct" and env[prefix + "SEEDS"] == SEEDS
+    for key in ("ca", "cert", "key"):
+        assert env[prefix + key.upper() + "_FILE"] == f"/tls/{product}/{key}.pem"
+
+
+def check(resources, replicas, jobs, quorum, remaining):
+    assert resources.keys() == ({"Service", "Deployment", "StatefulSet", "PodDisruptionBudget",
+                                 "ConfigMap", "NetworkPolicy", "ServiceAccount"} | ({"Job", "Role", "RoleBinding"} if jobs else set()))
+    assert resources["Deployment"].keys() == {"ha"}
+    assert resources["StatefulSet"].keys() == {f"ha-store-{i}" for i in (1, 2, 3)}
+    assert resources["Service"].keys() == {"ha", "ha-peer"}
+    assert resources["PodDisruptionBudget"].keys() == {"ha", "ha-stores"}
+    store_budget = selectors(resources, "StatefulSet", "ha-peer", "ha-stores", "store")
+    api_budget = selectors(resources, "Deployment", "ha", "ha", "api")
+    assert store_budget["minAvailable"] == quorum and api_budget["maxUnavailable"] == 1
+    peer = resources["Service"]["ha-peer"]["spec"]
+    assert peer["clusterIP"] == "None" and peer["publishNotReadyAddresses"] is True
+    if jobs:
+        rules, = resources["Role"]["ha-bootstrap"]["rules"]
+        assert rules["verbs"] == ["get"] and rules["resources"] == ["jobs"]
+        assert set(rules["resourceNames"]) == {"ha-init-flashlight", "ha-init-searchlight"}
+        assert resources["RoleBinding"]["ha-bootstrap"]["subjects"][0]["name"] == "ha-api"
+    check_stores(resources)
+    env = check_api(resources, replicas, quorum, remaining)
+    check_jobs(resources.get("Job", {}), jobs, env)
+
+
+def check_stores(resources):
+    policy = resources["ConfigMap"]["ha-messaging"]["data"]["policy.json"]
+    topics = json.loads(policy)
+    assert {t["id"] for t in topics} == {"jobs", "retry-pull"}
+    for topic in topics:
+        assert topic["keyspace"] == "whistle.app" and topic["retain_until_ack"]
+        assert topic["publishers"] == ["whistle"] and topic["groups"] == {"pull": ["whistle"]}
+    for i in (1, 2, 3):
+        spec = resources["StatefulSet"][f"ha-store-{i}"]["spec"]
+        assert spec["replicas"] == 1 and spec["serviceName"] == "ha-peer"
+        assert spec["updateStrategy"]["type"] == "OnDelete"
+        assert spec["persistentVolumeClaimRetentionPolicy"] == {"whenDeleted": "Retain", "whenScaled": "Retain"}
+        claim, = spec["volumeClaimTemplates"]
+        assert claim["metadata"]["name"] == "data" and claim["spec"]["accessModes"] == ["ReadWriteOnce"]
+        store = pod(spec, {"store": {"/tls/store": f"ha-store-{i}-tls"}})["store"]
+        assert named(store["volumeMounts"])["data"]["mountPath"] == "/var/lib/hitch"
+        env = environment(store)
+        assert env["HITCH_STORE_DATA_DIR"] == "/var/lib/hitch"
+        assert env["HITCH_CLUSTER_INCARNATION"] == {"secretKeyRef": {"name": "ha-cluster", "key": "incarnation"}}
+        assert env["HITCH_STORE_ID"] == str(i) and env["HITCH_STORE_SEEDS"] == SEEDS
+        assert env["HITCH_STORE_MESSAGING"] == policy
+        assert set(env["HITCH_STORE_KEYSPACE_GRANTS"].split(",")) == {
+            f"coordinator/{p}={p}.app" for p in PRODUCTS}
+        for key in ("ca", "cert", "key"):
+            assert env[f"HITCH_TLS_{key.upper()}_FILE"] == f"/tls/store/{key}.pem"
+
+
+def check_api(resources, replicas, quorum, remaining):
+    api = resources["Deployment"]["ha"]["spec"]
+    # Hard hostname separation above bounds each tier's loss by one, even at int32 max.
+    assert len(resources["StatefulSet"]) - 1 >= quorum
+    assert type(api["replicas"]) is int and api["replicas"] == replicas
+    assert api["replicas"] - 1 == remaining >= 1
+    assert api["strategy"]["rollingUpdate"]["maxUnavailable"] == 0
+    permissions = {
+        "carabiner": {f"/tls/{p}": f"ha-{p}-tls" for p in (*PRODUCTS, "server")},
+        "readiness": {"/tls/probe": "ha-probe-tls"}}
+    if "Job" in resources:
+        permissions["wait-for-initialization"] = {}
+    else:
+        permissions["wait-for-stores"] = {"/tls/coordinator": "ha-flashlight-tls"}
+    assert api["template"]["spec"]["serviceAccountName"] == "ha-api"
+    assert resources["ServiceAccount"]["ha-api"]["automountServiceAccountToken"] is False
+    containers = pod(api, permissions)
+    command = containers["readiness"]["readinessProbe"]["exec"]["command"]
+    assert command[-1] == "ha.check.svc.cluster.local"
+    for token in ("--cacert /tls/probe/ca.pem", "--cert /tls/probe/cert.pem", "--key /tls/probe/key.pem",
+                  "--tlsv1.3", "--resolve", "127.0.0.1", "/readyz", 'test "$status" = 204'):
+        assert token in command[2], token
+    assert "--insecure" not in command[2] and "-k " not in command[2]
+    assert named(api["template"]["spec"]["volumes"])["messaging"]["configMap"]["name"] == "ha-messaging"
+    server = containers["carabiner"]
+    assert named(server["volumeMounts"])["messaging"]["mountPath"] == "/etc/whistle"
+    env = environment(server)
+    assert env["WHISTLE_HITCH_POLICY_FILE"] == "/etc/whistle/policy.json"
+    for consumer in ("WHISTLE_CONSUMER_ID", "SEARCHLIGHT_MAINTENANCE_CONSUMER"):
+        assert env[consumer] == {"fieldRef": {"fieldPath": "metadata.uid"}}
+    assert env["CARABINER_MODE"] == "all" and env["CARABINER_PRODUCTS"].split(",") == list(PRODUCTS)
+    assert env["CARABINER_WORKERS"] == "whistle,searchlight"
+    assert env["CARABINER_TLS_CERT_FILE"] == "/tls/server/cert.pem"
+    assert env["CARABINER_TLS_KEY_FILE"] == "/tls/server/key.pem"
+    assert env["CARABINER_TLS_PROBE_CA_FILE"] == "/tls/server/probe-ca.pem"
+    assert json.loads(env["CARABINER_TLS_PROBE_CLIENT_URIS"]) == [PROBE]
+    for p in PRODUCTS:
+        direct(env, p)
+        assert env[p.upper() + "_TLS_CLIENT_CA_FILE"] == "/tls/server/client-ca.pem"
+    assert env["SEARCHLIGHT_CURSOR_KEY_FILE"] == "/tls/server/cursor"
+    assert json.loads(env["FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS"]) == [APP]
+    assert json.loads(env["FLASHLIGHT_NAMESPACES"]) == ["app"]
+    index, = json.loads(env["SEARCHLIGHT_INDEXES"])
+    assert index["name"] == "articles" and index["fields"] == ["body"]
+    assert index["namespace"] == "app" and index["writers"] == [APP] and not index.get("readers")
+    namespace, = json.loads(env["WHISTLE_NAMESPACES"])
+    topic, = namespace["topics"]
+    sub, = topic["subscriptions"]
+    assert topic["name"] == "jobs" and sub["name"] == "pull" and sub["redrive_topic"] == "retry-pull"
+    assert namespace["name"] == "app" and topic["publish_client_uri"] == sub["pull_client_uri"] == APP
+    assert sub["operators"] == [{"name": "operator", "client_uri": "spiffe://carabiner.local/operator"}]
+    assert all(PROBE not in str(v) for k, v in env.items() if k != "CARABINER_TLS_PROBE_CLIENT_URIS")
+    return env
+
+
+def check_jobs(initializers, jobs, env):
+    assert initializers.keys() == ({f"ha-init-{p}" for p in PRODUCTS[1:]} if jobs else set())
+    for name, job in initializers.items():
+        p = name.removeprefix("ha-init-")
+        spec = job["spec"]
+        assert spec["backoffLimit"] == 0 and 0 < spec["activeDeadlineSeconds"] <= 600
+        assert spec["template"]["spec"]["restartPolicy"] == "Never"
+        units = pod(spec, {"initialize": {f"/tls/{p}": f"ha-{p}-tls"}, "wait-for-stores": {"/tls/coordinator": f"ha-{p}-tls"}})
+        assert "LookupShard" in units["wait-for-stores"]["args"][0]
+        assert units["wait-for-stores"]["args"][-3:] == HOSTS
+        assert units["initialize"]["command"] == [f"/usr/local/bin/{p}-init"]
+        settings = environment(units["initialize"])
+        direct(settings, p)
+        if p == "searchlight":
+            assert settings["SEARCHLIGHT_INDEXES"] == env["SEARCHLIGHT_INDEXES"]
+        else:
+            assert settings["FLASHLIGHT_NAMESPACE"] == "app"
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("Run with Python assertions enabled")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("chart", nargs="?", type=Path, default=HERE / "carabiner")
+    chart = parser.parse_args().chart.resolve()
+    values = subprocess.check_output(["helm", "show", "values", chart], text=True, timeout=30)
+    assert "PRIVATE KEY" not in values
+    output = subprocess.check_output(
+        ["lake", "env", "lean", "-DwarningAsError=true", "--run", "ChartTrace.lean"],
+        cwd=HERE.parents[1] / "formal", text=True, timeout=90)
+    rows = [tuple(map(int, line.split())) for line in output.splitlines()]
+    assert all(bit in (0, 1) for row in rows for bit in row[3:5])
+    assert [row[:3] for row in rows] == list(product((0, 1, 2, 3, 2147483647, 2147483648), (0, 1), (0, 1)))
+    for n, init, upgrade, accepted, jobs, quorum, remaining in rows:
+        flags = ["--set", f"carabiner.replicas={n},initialize={str(bool(init)).lower()}"]
+        if upgrade:
+            flags.append("--is-upgrade")
+        if not accepted:
+            assert not jobs
+            reason = "initialize=true is for fresh installs only"
+            if n < 2:
+                reason = r"replicas.*(minimum|greater than or equal to)"
+            elif n > 2147483647:
+                reason = r"replicas.*(maximum|less than or equal to)"
+            render(chart, *flags, rejection=reason)
+        else:
+            check(render(chart, *flags), n, jobs, quorum, remaining)
+
+    for setting, reason in [
+        ("carabiner.replicas=2.5", "replicas.*integer"), ("namespace=bad.name", "namespace.*pattern"),
+        ("carabiner.image=mutable:latest", "image.*pattern"), ("probeURI=" + APP, "distinct client"),
+        ("operatorURI=" + PROBE, "distinct client"), ("store.replicas=1", "additional propert")]:
+        render(chart, "--set", setting, rejection=reason)
+    for kind in ("Deployment", "Service", "PodDisruptionBudget"):
+        assert "yes" in render(chart, release="yes")[kind]
+    flag = "gkeInternal.sourceRanges[0]="
+    render(chart, "--set", flag + "0.0.0.0/0", rejection="pattern")
+    render(chart, "--kube-version", "1.36.0", "--set", flag + "10.24.0.0/26", rejection="requires a GKE")
+    internal = render(chart, "--kube-version", "1.36.6-gke.1146000", "--set", flag + "10.24.0.0/26")
+    private = internal["Service"]["ha-internal"]["spec"]
+    anno = internal["Service"]["ha-internal"]["metadata"]["annotations"]
+    assert anno["networking.gke.io/load-balancer-type"] == "Internal"
+    assert private["type"] == "LoadBalancer"
+    zones = render(chart, "--set", "store.requireThreeZones=true")
+    for workload in zones["StatefulSet"].values():
+        rule, = workload["spec"]["template"]["spec"]["topologySpreadConstraints"]
+        assert rule["minDomains"] == 3 and rule["whenUnsatisfiable"] == "DoNotSchedule"
+    assert private["loadBalancerSourceRanges"] == ["10.24.0.0/26"]
+    assert private["selector"] == internal["Service"]["ha"]["spec"]["selector"]
+    default = render(chart)
+    check(default, 2, False, 2, 1)
+    # Reproduce the co-location counterexample by narrowing the selector to one voter.
+    spec = default["StatefulSet"]["ha-store-1"]["spec"]["template"]["spec"]
+    rules = spec["affinity"]["podAntiAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]
+    rules[0]["labelSelector"]["matchLabels"]["hitch-store-id"] = "1"
+    try:
+        check(default, 2, False, 2, 1)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("per-voter anti-affinity escaped detection")
+    print(f"CAR-HA-01..04: {len(rows)} Lean/Helm cases, defaults, private Service, 8 rejections and 1 mutation passed")
+
+
+if __name__ == "__main__":
+    main()

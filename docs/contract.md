@@ -1,50 +1,50 @@
 # Carabiner service contract
 
-[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) covers worker handoff. [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) covers the shared receiver. The glossary and twelve rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
+[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) covers worker handoff. [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) covers the shared receiver. The twelve host rules apply to the [Issue 15](https://github.com/anaregdesign/carabiner/issues/15) chart. Product specifications govern storage, delivery, request limits and permissions.
 
 ## Glossary
 
 | ID | Term | Meaning | Used in |
 | --- | --- | --- | --- |
-| G02 | product | Whistle for messages, Searchlight for search or Flashlight for documents. | CAR-01, CAR-02 |
-| G03 | replica | A running copy with the same configuration and shared durable state. | CAR-10 |
+| G02 | product | Whistle for messages, Searchlight for search or Flashlight for documents. | CAR-01, CAR-02, CAR-HA-02 |
+| G03 | replica | A running copy with the same configuration and shared durable state. | CAR-10, CAR-HA-01, CAR-HA-03, CAR-HA-04 |
 | G04 | runtime | A product instance opened by the host. | CAR-04, CAR-08 |
 | G05 | worker | A supervised, cancellable task that processes durable work. | CAR-09 |
 | G06 | Keyspace | One Hitch storage name derived by a product. | CAR-03, CAR-10 |
-| G07 | grant | An exact identity permission for a resource and operation. | CAR-05 |
-| G08 | identity | One valid URI subject alternative name on a verified client certificate. | CAR-05 |
-| G09 | probe | An authorized liveness or readiness request. | CAR-07 |
-| G10 | readiness | Whether the host can currently accept work under its selected role. | CAR-07 |
+| G07 | grant | An exact identity permission for a resource and operation. | CAR-05, CAR-HA-02 |
+| G08 | identity | One valid URI subject alternative name on a verified client certificate. | CAR-05, CAR-HA-02 |
+| G09 | probe | An authorized liveness or readiness request. | CAR-07, CAR-HA-02 |
+| G10 | readiness | Whether the host can currently accept work under its selected role. | CAR-07, CAR-HA-02 |
 | G11 | drain | The irreversible transition that stops admission. | CAR-06, CAR-08 |
 | G12 | admission | Permission to occupy a slot of a product pool. | CAR-06 |
 | G13 | dispatch | Selecting one registered handler for a request. | CAR-01 |
-| G14 | RPC | A Connect procedure defined by a product descriptor. | CAR-01 |
+| G14 | RPC | A Connect procedure defined by a product descriptor. | CAR-01, CAR-HA-02, CAR-HA-03 |
 | G15 | listener | The HTTPS socket accepting client connections. | CAR-04 |
 | G16 | deadline | Latest permitted completion time. Equality means expired. | CAR-07, CAR-08 |
 | G17 | scrape | A request for one product's Prometheus metrics. | CAR-05 |
 | G18 | event | A notification to check durable work. | CAR-09 |
-| G19 | role | Selection of serving, worker execution or both. | CAR-09 |
+| G19 | role | Selection of serving, worker execution or both. | CAR-09, CAR-HA-01 |
 | G20 | index | A Searchlight registration with a local name in a Namespace. | CAR-10 |
 | G21 | host | The process that opens runtimes and owns their lifetime. | CAR-02 |
 | G22 | pool | The bounded capacity shared by one class of calls. | CAR-06 |
 | G23 | discovery | Finding reachable replicas outside the process. | CAR-10 |
-| G26 | trust roots | The certificate authorities accepted by one product or the probe policy. | CAR-05 |
+| G26 | trust roots | The certificate authorities accepted by one product or the probe policy. | CAR-05, CAR-HA-02 |
 | G27 | stream | Responses to one Flashlight WatchChanges request. | CAR-01 |
 | G28 | unary | One request with one response. | CAR-06 |
-| G29 | manifest | Durable product configuration checked on opening storage. | CAR-04 |
+| G29 | manifest | Durable product configuration checked on opening storage. | CAR-04, CAR-HA-03 |
 | G30 | metrics | Product counters and measurements exposed to an authorized client. | CAR-07 |
 | G32 | liveness | An authorized response showing that the listener can answer. | CAR-07 |
-| G33 | startup | Time from loading configuration to the first admission. | CAR-04 |
+| G33 | startup | Time from loading configuration to the first admission. | CAR-04, CAR-HA-03 |
 | G34 | shutdown | Time from drain until exit or the shutdown deadline. | CAR-08 |
-| G35 | recovery | Reopening durable state and resuming pending work after interruption. | CAR-09 |
-| G36 | storage | The durable product data held by Hitch. | CAR-03 |
+| G35 | recovery | Reopening durable state and resuming pending work after interruption. | CAR-09, CAR-HA-03 |
+| G36 | storage | The durable product data held by Hitch. | CAR-03, CAR-HA-03 |
 | G37 | handler | Public product entry point for a request. | CAR-01 |
-| G38 | TLS | Transport Layer Security with mutual certificate verification. | CAR-05 |
+| G38 | TLS | Transport Layer Security with mutual certificate verification. | CAR-05, CAR-HA-02 |
 | G39 | URI | Exact client identifier in the certificate subject alternative name. | CAR-05 |
-| G40 | client | A caller with a certificate and product permissions. | CAR-10 |
-| G41 | Carabiner | Executable that hosts products and workers. | CAR-02 |
+| G40 | client | A caller with a certificate and product permissions. | CAR-10, CAR-HA-01 |
+| G41 | Carabiner | Executable that hosts products and workers. | CAR-02, CAR-HA-01, CAR-HA-02 |
 | G42 | serve | Role that accepts product requests without running workers. | CAR-09 |
-| G43 | all | Role that combines serving and selected workers. | CAR-09 |
+| G43 | all | Role that combines serving and selected workers. | CAR-09, CAR-HA-01 |
 | G45 | assignment | Exclusive right to consume a partition under a Hitch lease. | CAR-11 |
 | G46 | handoff | Conditional release of a product assignment after all users finish. | CAR-11 |
 | G47 | quiesce | Stop new worker admission while allowing running tasks to finish. | CAR-08 |
@@ -54,6 +54,29 @@
 | G51 | member | One Topic partition and Group within a Keyspace. | CAR-12 |
 | G52 | SubscribeMany | Hitch operation that returns deliveries for multiple members over one logical subscription. | CAR-12 |
 | G53 | reservation | Capacity held until the task returns. | CAR-12 |
+| G54 | chart | Versioned Helm package that renders Kubernetes resources. | CAR-HA-01, CAR-HA-02, CAR-HA-03, CAR-HA-04 |
+| G55 | Store | A persistent Hitch server with its own disk and certificate. | CAR-HA-01, CAR-HA-02, CAR-HA-03 |
+| G56 | voter | A Store participating in a decision for a replicated group. | CAR-HA-01 |
+| G57 | quorum | A strict majority of voters, two of three here. | CAR-HA-01 |
+| G58 | node | A Kubernetes machine identified by its hostname label, distinct from the Carabiner host process. | CAR-HA-01, CAR-HA-03 |
+| G59 | Pod | A Kubernetes unit of containers scheduled together on one node. | CAR-HA-01 |
+| G60 | anti-affinity | Mandatory separation of Pods with matching labels across nodes. | CAR-HA-01 |
+| G61 | healthy | All three voters and every configured Carabiner replica are ready and reachable with working storage. | CAR-HA-01, CAR-HA-03 |
+| G62 | PodDisruptionBudget | Constraint on voluntary evictions through the Kubernetes eviction API. | CAR-HA-01 |
+| G63 | Direct SDK | Library connecting a product directly to the Stores. | CAR-HA-01 |
+| G64 | Secret | Existing Kubernetes resource holding confidential values outside Helm. | CAR-HA-02 |
+| G65 | PVC | PersistentVolumeClaim that retains one Store disk across Pod replacement. | CAR-HA-02 |
+| G66 | cluster incarnation | Stable identifier of the Hitch cluster bound to its storage. | CAR-HA-02 |
+| G67 | Job | Kubernetes workload that runs a finite operation. | CAR-HA-03 |
+| G68 | install | Creation of a Helm release, including reuse after removal. | CAR-HA-03 |
+| G69 | upgrade | Replacement of an existing Helm release with a new revision. | CAR-HA-03 |
+| G70 | image digest | Immutable reference to the exact container image content. | CAR-HA-04 |
+| G71 | StatefulSet | Kubernetes controller giving a Store Pod a stable name and disk. | CAR-HA-01 |
+| G72 | Deployment | Kubernetes controller replacing Carabiner replicas behind a shared endpoint. | CAR-HA-01 |
+| G73 | cursor key | Shared bytes used by Searchlight on each replica to authenticate a cursor. | CAR-HA-02 |
+| G74 | private key | Confidential part of a TLS credential held by one principal. | CAR-HA-02 |
+| G75 | Helm release | One named instance of a chart and its revision history. | CAR-HA-03 |
+| G76 | fresh storage | Empty storage with no existing product data or pending initialization. | CAR-HA-03 |
 
 ## Rules
 
@@ -92,3 +115,15 @@ Only a planned shutdown with successful worker and RPC completion can start hand
 
 ### CAR-12
 With Whistle workers selected, register one receiver in the shared Camp pool. Use Whistle to open SubscribeMany for all members. Keep the receiver reservation independent of the number of Namespaces and members. A serve replica registers none. A selected Searchlight maintenance runtime with notifications adds one receiver. Managed Flashlight projection adds one receiver. Reject a receiver count above the configured limit or a byte limit that cannot fit all receiver reservations and the largest other task together. Apply one startup deadline through listener registration. Reject late completion and close opened resources. A receiver waiting for a delivery occupies no worker, stream or control slot. Allow other work during the wait. On quiesce stop the wait, join admitted tasks and follow CAR-11. After a crash use durable assignment state to resume. Never acknowledge on receipt alone.
+
+### CAR-HA-01
+Render three Hitch Store voters, one Pod per StatefulSet. The chart accepts integer Carabiner replica counts from 2 through 2147483647 inclusive, default 2. The upper limit is the Kubernetes int32 limit for replicas. Reject 1 and 2147483648. Run one Deployment in the all role with Direct SDK access. Require node anti-affinity separately for Stores and for Carabiner replicas. A node may run both. Set the Store PodDisruptionBudget to `minAvailable` 2 and the Carabiner PodDisruptionBudget to `maxUnavailable` 1. From healthy placement, loss of any one node leaves a quorum and at least one Carabiner replica. Progress requires communication, working disks, a leader and client reconnection. A second node loss before repair can break quorum.
+
+### CAR-HA-02
+Use existing Secrets for TLS keys, the cursor key and the cluster incarnation. Keep private keys out of chart values and rendered resources. Give each Store its own PVC and credentials. Mount only the private keys needed by each container. Require an authenticated Carabiner readiness probe and exact product grants. Reject a probe identity used for a product RPC. Preserve Store names, cluster incarnation, trust roots and disks on reuse.
+
+### CAR-HA-03
+With other settings valid, the chart renders Searchlight and Flashlight initialization Jobs exactly on an install with `initialize=true`. Reject `initialize=true` on upgrade. Default to `initialize=false` and omit initialization on reuse. Whistle can create its manifest on startup. The operator must verify fresh storage before enabling initialization. An install cannot infer freshness. Never roll back a Helm release to a revision with initialization Jobs. Check authenticated RPCs across replica replacement and Store recovery. Wait for healthy placement before disruption of another node. Verify stored data after reuse.
+
+### CAR-HA-04
+Publish the chart with an independent version and an image digest for every container. Compare Lean decisions with rendered resources at both replica count limits and beyond each limit. Verify anonymous download and installation instructions against the published package.

@@ -4,6 +4,15 @@ Run Whistle, Searchlight and Flashlight on one HTTPS origin. Matching clients sh
 
 [Namespace hosting](docs/namespace.md) uses one Keyspace per product and logical Namespace. Start on fresh storage with matching SDKs. The calling service chooses and authorizes the Namespace for each operation.
 
+## Install the HA Helm chart
+
+[Chart 0.1.0](deploy/helm/carabiner/README.md) runs two Carabiner replicas and three persistent Hitch Stores. Prepare the mTLS Secrets and select the [application or Flint profile](deploy/helm/README.md) before installing on fresh storage.
+
+~~~sh
+helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
+helm show values carabiner/carabiner --version 0.1.0
+~~~
+
 ## Try the release
 
 Use Go 1.26.11 and Docker with Linux containers. From a checkout, run the isolated example with three temporary Hitch Stores. It creates short-lived certificates and deletes the fixture on exit. The Node checks build pinned SDK sources with npm.

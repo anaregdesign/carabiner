@@ -1,0 +1,7 @@
+Connect using mTLS to https://{{ .Release.Name }}.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:8443
+Product Namespace is {{ .Values.namespace }}.
+{{ if .Values.initialize }}
+Confirm that both initialization Jobs completed. Set initialize=false on upgrades
+and retained-volume installs. Never roll back to this initialization revision.
+{{ end }}
+Store updates require one verified replacement at a time. Uninstall retains PVCs.

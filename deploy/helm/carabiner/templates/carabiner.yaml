@@ -1,0 +1,118 @@
+{{- $dns := printf "%s.%s.svc.%s" .Release.Name .Release.Namespace .Values.clusterDomain -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name | quote }}
+  labels:
+    {{- include "carabiner.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "carabiner.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+  ports:
+    - {name: https, port: 8443, targetPort: https}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name | quote }}
+  labels:
+    {{- include "carabiner.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "carabiner.labels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name | quote }}
+  labels:
+    {{- include "carabiner.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.carabiner.replicas | int }}
+  minReadySeconds: 5
+  progressDeadlineSeconds: 900
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      {{- include "carabiner.labels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        {{- include "carabiner.labels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+    spec:
+      {{- include "carabiner.podSecurity" . | nindent 6 }}
+      {{- include "carabiner.placement" (dict "root" . "component" "api") | nindent 6 }}
+      serviceAccountName: {{ include "carabiner.account" . | quote }}
+      {{- if and .Release.IsInstall .Values.initialize }}
+      {{- include "carabiner.bootstrapSpec" . | nindent 6 }}
+      {{- else }}
+      initContainers:
+        {{- include "carabiner.waitCatalog" (dict "root" . "volume" "flashlight") | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: carabiner
+          image: {{ .Values.carabiner.image | quote }}
+          {{- include "carabiner.containerSecurity" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.carabiner.resources | nindent 12 }}
+          ports:
+            - {name: https, containerPort: 8443}
+          env:
+            - {name: CARABINER_LISTEN_ADDR, value: ":8443"}
+            - {name: CARABINER_TLS_CERT_FILE, value: /tls/server/cert.pem}
+            - {name: CARABINER_TLS_KEY_FILE, value: /tls/server/key.pem}
+            - {name: CARABINER_TLS_PROBE_CA_FILE, value: /tls/server/probe-ca.pem}
+            - name: CARABINER_TLS_PROBE_CLIENT_URIS
+              value: {{ list .Values.probeURI | mustToJson | quote }}
+            - {name: CARABINER_SHUTDOWN_TIMEOUT, value: "40s"}
+            {{- include "carabiner.products" . | nindent 12 }}
+          startupProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 5
+            failureThreshold: 30
+          volumeMounts:
+            - {name: server, mountPath: /tls/server, readOnly: true}
+            {{- include "carabiner.productMounts" . | nindent 12 }}
+        # The scratch server has no shell. Only this container gets the probe key.
+        - name: readiness
+          image: {{ .Values.probe.image | quote }}
+          {{- include "carabiner.containerSecurity" . | nindent 10 }}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+          command: ["/bin/sh", "-ec", "trap 'exit 0' TERM INT; sleep infinity & wait"]
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  status=$(curl -qfsS --noproxy '*' --max-time 3 --tlsv1.3 \
+                    --cacert /tls/probe/ca.pem --cert /tls/probe/cert.pem --key /tls/probe/key.pem \
+                    --resolve "$1:8443:127.0.0.1" -o /dev/null -w '%{http_code}' "https://$1:8443/readyz")
+                  test "$status" = 204
+                - probe
+                - {{ $dns | quote }}
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 1
+          volumeMounts:
+            - {name: probe, mountPath: /tls/probe, readOnly: true}
+      volumes:
+        {{- if and .Release.IsInstall .Values.initialize }}
+        {{- include "carabiner.bootstrapVolume" . | nindent 8 }}
+        {{- end }}
+        - name: server
+          secret: {secretName: {{ .Release.Name }}-server-tls, defaultMode: 0440}
+        - name: probe
+          secret: {secretName: {{ .Release.Name }}-probe-tls, defaultMode: 0440}
+        {{- include "carabiner.productVolumes" . | nindent 8 }}

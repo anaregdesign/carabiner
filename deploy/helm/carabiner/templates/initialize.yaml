@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-messaging
+  labels:
+    {{- include "carabiner.labels" . | nindent 4 }}
+data:
+  policy.json: {{ include "carabiner.messaging" . | quote }}
+{{- if and .Release.IsInstall .Values.initialize }}
+{{- range $product := list "searchlight" "flashlight" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $.Release.Name }}-init-{{ $product }}
+  labels:
+    {{- include "carabiner.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: initializer
+spec:
+  activeDeadlineSeconds: 600
+  # A write may have committed before an exit. Only retry a preempted wait.
+  backoffLimit: 0
+  podFailurePolicy:
+    rules:
+      - action: Ignore
+        onExitCodes:
+          containerName: wait-for-stores
+          operator: In
+          values: [137, 143]
+  template:
+    metadata:
+      labels:
+        {{- include "carabiner.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: initializer
+    spec:
+      {{- include "carabiner.podSecurity" $ | nindent 6 }}
+      restartPolicy: Never
+      initContainers:
+        {{- include "carabiner.waitCatalog" (dict "root" $ "volume" "coordinator") | nindent 8 }}
+      containers:
+        - name: initialize
+          image: {{ (index $.Values $product).image | quote }}
+          {{- include "carabiner.containerSecurity" $ | nindent 10 }}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+          command: ["/usr/local/bin/{{ $product }}-init"]
+          env:
+            {{- include "carabiner.coordinator" (dict "root" $ "product" $product) | nindent 12 }}
+            {{- if eq $product "searchlight" }}
+            {{- include "carabiner.indexes" $ | nindent 12 }}
+            {{- else }}
+            - name: FLASHLIGHT_NAMESPACE
+              value: {{ $.Values.namespace | quote }}
+            {{- if $.Values.flint.enabled }}
+            - name: FLASHLIGHT_INDEXES
+              value: >-
+                [{"collection":"flint","name":"by_expiry","fields":[{"path":["expiry_ms"],"type":"int64"}]},
+                 {"collection":"flint","name":"by_audit_expiry","fields":[{"path":["audit_order"],"type":"int64"}]}]
+            {{- end }}
+            - name: FLASHLIGHT_HITCH_OPERATION_TIMEOUT
+              value: "45s"
+            {{- end }}
+          volumeMounts:
+            - {name: coordinator, mountPath: /tls/{{ $product }}, readOnly: true}
+      volumes:
+        - name: coordinator
+          secret:
+            secretName: {{ $.Release.Name }}-{{ $product }}-tls
+            defaultMode: 0440
+{{- end }}
+{{- end }}

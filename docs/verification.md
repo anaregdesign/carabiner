@@ -59,3 +59,46 @@ TestSharedBudget uses a synthetic registration per product with one and ten Name
 The kernel replays Host. The audit rejects missing named claims and nonstandard axioms. Trace.lean enumerates all 64 combinations of starting state, storage health, deadline validity, TLS verification, registration and failure during a check. TestLeanTraces compares readiness and actual HTTP dispatch with those expected outcomes. Declarations.lean checks accepted and rejected product declarations with and without prior owners, including collisions and length boundaries. TestDeclarations exercises the host validator against its output. The fixtures observe real operations independently. The [Namespace contract](namespace.md) adds positive and negative cases for CAR-01, CAR-03, CAR-09 and CAR-10. Camp verifies its scheduling model independently. Product tests cover their own resource budgets. A process budget does not establish fleet capacity or a bound on all open network connections. These comparisons cover the specified inputs and do not prove implementation equivalence for other inputs.
 
 The English normative text is docs/contract.md including its glossary and references to the ten numbered rules. The vocabulary classifies names and inflections, fixed identifiers and protocol literals, structural labels and ordinary prose. Prose supplies grammar and descriptions with no independent protocol meanings. The glossary identifies contract-specific meanings. The checker scans the full file and rejects vocabulary drift, missing usage references, duplicated terms and duplicated IDs. Negative tests inject a new word, a variant and duplicate definitions. Human review checks meanings and component boundaries. Setup examples, this evidence record and upstream product specifications have separate scopes.
+
+## Helm chart
+
+[Issue 15](https://github.com/anaregdesign/carabiner/issues/15) · [Contract](contract.md#car-ha-01) · [Runbook](../deploy/helm/README.md)
+
+Run `bash scripts/verify.sh` with the pinned Lean toolchain, then
+`python3 deploy/helm/check.py` and `python3 deploy/helm/check_flint.py`
+with Helm 4.2.3 and PyYAML 6.0.3. Both checks accept an archive path.
+Run `bash deploy/helm/kind-smoke.sh` for an isolated deployment with
+kind 0.33.0 and Kubernetes 1.36.4. CI runs the proof audit, actual Helm
+comparisons and kind deployment. GKE checks are manual.
+
+| Rule | Proven in formal/Chart.lean | Tested | Assumed or unverified |
+| --- | --- | --- | --- |
+| CAR-HA-01 | accepted_iff, quorum_iff, singleLoss, initial, preserve, serialLosses, duplicateLoss, twoLosses and colocation | check.py checks both tiers' selectors and PDBs. kind-smoke.sh checks distinct nodes, loss of one serving replica and a held voter outage. | Healthy, distinct placements per tier and full recovery before each new loss. The proof counts survivors. No guarantee of election timing, storage progress, traffic continuity or zone recovery. |
+| CAR-HA-02 | Host identity rules apply separately. No chart proof of TLS, IAM or Kubernetes policy. | check.py checks Secret mounts, grants, image references and authenticated readiness. The smoke client checks probe success and denied Document access. | Trusted issuers, correct certificates and protected storage. CA compromise and automatic renewal remain outside the model. |
+| CAR-HA-03 | jobs_iff, upgradeSafe and boundaries constrain the install decision. | kind-smoke.sh tests first install, upgrade without bootstrap permissions, replacement, quorum, reuse of exact claims and data. | The operator must establish freshness, compatible manifests and recoverability. No claim about replay of an ambiguous initializer, rollback to a bootstrap revision or recovery from destroyed disks. |
+| CAR-HA-04 | The executable decision functions produce ChartTrace.lean rows. | check.py compares all 24 combinations of six replica counts, both initialization choices and both Helm operations with helm template. It also corrupts an anti-affinity selector. check_flint.py exercises three renders and nine invalid inputs. | Python, the template engine and Kubernetes admission are outside Lean. Public availability and archive integrity require a separate release check. |
+
+The 0.1.0 qualification used Carabiner v0.5.0 and Hitch Store v0.23.1.
+A first trial exposed early API startup before index creation. An early
+upgrade removed the ServiceAccount while a controller retained its name.
+The chart now waits for successful Jobs, uses an authenticated catalog
+read before initialization or reuse, and preserves a stable ServiceAccount.
+The upgrade test checks that the account UID survives and bootstrap
+permissions and token mounts disappear.
+
+On GKE Autopilot 1.36.6 in Tokyo, tests included three zonal disks,
+cross-replica reads, rejection of a probe-only client, and real writes
+and acknowledgments with the catalog leader scaled down. The next leader
+served a catalog lookup. Separate checks replaced an API Pod and reopened
+all three retained claims. A Google CA Service leaf rotation changed the
+serial seen over the internal TCP Service. The caller was a verification
+Pod using the frontend IP and TLS hostname. These checks do not exercise
+Cloud Run egress or private DNS resolution. See the release record for
+the exact archive and test scope.
+
+The optional Flint bindings were exercised with isolated Linux arm64
+containers. Both replicas opened the two Flint indexes. Synthetic records
+written through one replica were visible through both expiry queries.
+Five source publications were looked up through both replicas. Swapped
+client certificates were rejected. No live Worker, Google ID token,
+wake request, user enrollment or outbound delivery was exercised.

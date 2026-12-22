@@ -1,0 +1,183 @@
+# Operate Carabiner on Kubernetes
+
+[Chart reference](carabiner/README.md) · [HA contract](../../docs/contract.md#car-ha-01) · [Verification](../../docs/verification.md#helm-chart) · [Issue 15](https://github.com/anaregdesign/carabiner/issues/15)
+
+The default profile creates one application Namespace with a small example
+schema. The [Flint profile](flint.yaml) targets a new issuer and uses
+different routing, indexes and permissions. Choose the profile **before**
+initialization. Neither profile installs Cloud Run services, certificate
+issuers, DNS zones or Google Cloud IAM bindings.
+
+## Trial in a dedicated namespace
+
+From a checkout, use Helm 4.2.3, kubectl, OpenSSL 3 and Go 1.26.11.
+Use a fresh namespace. The script creates short-lived credentials in a new
+directory and references the current cluster only by the supplied context.
+Keep the directory private. Never commit it or use this trial PKI in production.
+
+```sh
+set -eu
+umask 077
+ctx=$(kubectl config current-context)
+ns=car-trial-$(openssl rand -hex 4)
+work=$(mktemp -d)
+kubectl --context "$ctx" create namespace "$ns"
+bash deploy/helm/test-pki.sh "$ctx" "$ns" car "$work/pki"
+helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
+helm install car carabiner/carabiner --version 0.1.0 --kube-context "$ctx" -n "$ns" \
+  --set initialize=true --wait --wait-for-jobs --timeout 15m
+go build -o "$work/smoke" ./deploy/helm/smoke
+for mode in write read deny; do
+  bash deploy/helm/probe.sh "$ctx" "$ns" car "$work/pki" "$work/smoke" service/car "$mode" trial001
+done
+helm upgrade car carabiner/carabiner --version 0.1.0 --kube-context "$ctx" -n "$ns" \
+  --set initialize=false --wait --timeout 15m
+kubectl --context "$ctx" -n "$ns" rollout status deployment/car
+```
+
+The smoke client writes a Flashlight document and a Searchlight record and
+publishes, pulls and acknowledges a Whistle message. Use an empty test
+queue and a fresh ID for each write. Check ambiguous outcomes before retrying.
+Use a Pod name in place of service/car to test a specific replica. The probe
+client must receive HTTP 204 on readiness and permission denied on Document Get.
+
+After the trial follow the [shutdown procedure](carabiner/README.md#lifecycle).
+Record each PVC, PV, reclaim policy and cloud disk ID. Only in this disposable
+namespace, after checking ownership, remove the namespace and confirm disk
+deletion with the storage provider. A Retain policy needs separate cleanup.
+Delete the private test directory. For local CI, the self-contained alternative
+is `bash deploy/helm/kind-smoke.sh` with Docker and kind 0.33.0.
+
+## Certificate placement
+
+```mermaid
+flowchart LR
+  subgraph Run["Cloud Run · planned"]
+    S["Flint Server + init<br/>Document client"]
+    W["Flint Worker<br/>Document + publisher clients"]
+  end
+  subgraph K["GKE Autopilot"]
+    L["Internal TCP 8443<br/>TLS passthrough"]
+    A["Carabiner × 2<br/>1 serving identity<br/>1 probe identity<br/>3 coordinator identities"]
+    H1["Store 1 · PVC 1<br/>hitch://store/1"]
+    H2["Store 2 · PVC 2<br/>hitch://store/2"]
+    H3["Store 3 · PVC 3<br/>hitch://store/3"]
+    L --> A
+    A -->|Direct mTLS| H1
+    A -->|Direct mTLS| H2
+    A -->|Direct mTLS| H3
+  end
+  S -->|mTLS through VPC| L
+  W -->|mTLS through VPC| L
+  A -.->|Whistle Push + Google ID token| W
+```
+
+The two replicas share five leaf identities. Each Store uses one leaf for
+both peer and server connections. The generic smoke caller adds one,
+for nine total. Flint instead uses **two** client identities, for ten
+total across the data path. This count excludes CA certificates, separately
+issued operator or Searchlight clients, endpoint TLS for Flint and rotation
+overlap. A Pod count does not determine issuance volume.
+
+| Issuer and scope | Private key location | Trust and renewal |
+| --- | --- | --- |
+| Hitch PKI | Three per-Store Secrets and one coordinator Secret per product | Hitch requires `hitch://store/I` and `hitch://coordinator/PRODUCT`. Use a private issuer supporting these exact URI SANs. |
+| Serving CA | API server Secret shared across replicas | Include the Kubernetes Service DNS and the private name used from Cloud Run. Distribute its public roots to the probe and clients. |
+| Probe CA | Readiness container in each API Pod | The probe URI receives no application grants. |
+| Document and publisher CAs | Separate Secret Manager versions mounted by Flint | The Server, Worker and init use Document. Only the Worker needs the publisher key. Mount separate trusted CA bundles for these roles in Carabiner. |
+
+Google Certificate Authority Service accepted the serving and SPIFFE
+client CSRs. It rejected the single-label URI authority in
+`hitch://store/1` during certificate linting. Do not change the Store
+identity or switch off verification. Use an independent Hitch issuer,
+with protected root, online issuing intermediate, renewal, revocation
+and recovery procedures. Verify serverAuth and clientAuth before deployment.
+Use separate trust domains or issuance policies restricting the SANs and
+usages each identity may obtain. Never grant application Pods CA signing rights.
+
+For a trial with an **existing** dedicated Google CA Pool, set the following
+before test-pki.sh. The script generates keys locally and submits CSRs
+only for the server, probe and test caller. The Hitch test issuer stays
+local. Certificate issuance incurs fees. No API or CA is created by the script.
+
+```sh
+export CA_PROJECT=my-project CA_LOCATION=asia-northeast1 CA_POOL=my-test-pool
+export CA_BUNDLE=/absolute/path/to/test-root.pem
+export PRIVATE_DNS=carabiner.example.internal
+```
+
+[Certificate requests](https://docs.cloud.google.com/certificate-authority-service/docs/requesting-certificates) · [Issuance pricing](https://cloud.google.com/certificate-authority-service/pricing) · [Hitch certificate contract](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/configuration.md#L46-L48)
+
+## Private access from Cloud Run
+
+Use [Direct VPC egress](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc)
+from the same region to a dedicated subnet in the VPC. Configure private
+DNS for the frontend IP. Use a reserved regional internal address for a
+stable endpoint. Allow only the client subnet. Keep the ordinary ClusterIP
+for in-cluster users. The optional second Service passes TLS through to
+Carabiner. Endpoints and keys stay private. Leave `gkeInternal` absent on
+other platforms. An example values file for GKE follows.
+
+```yaml
+store:
+  requireThreeZones: true
+  storageClass: standard-rwo
+gkeInternal:
+  sourceRanges: ["10.24.0.0/26"] # Replace with the Cloud Run subnet.
+  # addressName: carabiner-internal  # Existing address resource, requires GKE subsetting.
+```
+
+The chart uses the GKE Internal annotation. The loadBalancerClass-only
+variant remained pending on the qualification cluster. Verify the
+[Service parameters](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/service-load-balancer-parameters)
+for your cluster, verify the assigned address and check the Compute Engine
+forwarding rule has scheme INTERNAL before configuring DNS. Never point
+clients at a temporary IP after reinstallation. On a cluster without
+support for the address annotation, reserve the allocated internal IP and
+plan the Service lifecycle before assigning production DNS. Do not use a
+public Service or terminate mTLS at an HTTP proxy.
+
+## Flint profile
+
+Use the [Flint contract](https://github.com/anaregdesign/flint/blob/2eb7d27958add640921eda281d2e6ff7c5e293cf/docs/carabiner.md)
+and its [deployment requirements](https://github.com/anaregdesign/flint/blob/2eb7d27958add640921eda281d2e6ff7c5e293cf/deploy/kubernetes/README.md).
+Set `FLINT_CARABINER_URL=https://carabiner.example.internal:8443`,
+`FLINT_NAMESPACE=flint` and `FLINT_CARABINER_CA_FILE` on all Flint roles.
+Use one verified URI per client leaf and grant each Cloud Run identity
+access only to its own Secret Manager files. Keep the publisher credential
+out of the Server and the init Job. Flint needs no Hitch private keys.
+
+1. Provision fresh storage and the [chart Secrets](carabiner/README.md#identity-and-persistent-state).
+   Use the distinct URIs in [flint.yaml](flint.yaml). The Searchlight
+   grant stays separate. Do not issue it to Flint.
+2. Prepare a private Worker origin and the existing GKE ServiceAccount
+   `carabiner-flint-push`. Use Workload Identity with a Google service
+   account that can invoke only the intended Worker. Whistle uses the
+   HTTPS Worker origin as the ID token audience. Verify token issuance,
+   [Cloud Run authentication](https://docs.cloud.google.com/run/docs/authenticating/service-to-service)
+   and ingress routing before enabling production writes.
+3. Restrict Push to that caller. Restrict `/wake` separately to the Flint
+   Server and preserve its own Authorization header. Service-wide invoker
+   permission alone does not enforce path isolation. Use authenticated
+   route-specific ingress for `FLINT_PUSH_AUTH=ingress`, prevent bypass,
+   disable automatic Push retries at proxies and provide CPU for work
+   after responses. Keep the Worker ready for the 20-second Push deadline.
+4. Set WORKER_URL to the Worker's canonical HTTPS run.app origin without
+   a trailing slash. Supply the same files on every upgrade. Inspect
+   initialization before starting the issuer.
+
+```sh
+helm install car carabiner/carabiner --version 0.1.0 -n backend \
+  -f deploy/helm/flint.yaml -f private.yaml --set-string flint.workerOrigin="$WORKER_URL" \
+  --set initialize=true --wait --wait-for-jobs --timeout 15m
+helm upgrade car carabiner/carabiner --version 0.1.0 -n backend \
+  -f deploy/helm/flint.yaml -f private.yaml --set-string flint.workerOrigin="$WORKER_URL" \
+  --set initialize=false --wait --timeout 15m
+```
+
+Flashlight initializes `by_expiry` and `by_audit_expiry`. Whistle configures
+five Push routes and five redrive topics. Only reconciliation has a
+30-second tick. Run the matching Flint initializer exactly once for the
+new issuer, preserve its deployment history and check both index probes.
+Qualify all five deliveries and the wake route before serving users.
+The chart does not install Flint or manage its signing keys.

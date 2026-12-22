@@ -1,0 +1,12 @@
+{{- if not (regexMatch "^[a-z][a-z0-9-]{0,39}$" .Release.Name) }}
+{{- fail "Use a release name of up to 40 lowercase letters, digits and hyphens starting with a letter" }}
+{{- end }}
+{{- if gt (len (include "carabiner.storeHost" (dict "root" . "id" 1))) 253 }}
+{{- fail "Store DNS name exceeds 253 characters" }}
+{{- end }}
+{{- if and .Values.initialize (not .Release.IsInstall) }}
+{{- fail "initialize=true is for fresh installs only. Set initialize=false for upgrades." }}
+{{- end }}
+{{- if ne (len (uniq (list .Values.clientURI .Values.probeURI .Values.operatorURI))) 3 }}
+{{- fail "Use distinct client, probe and operator URIs" }}
+{{- end }}

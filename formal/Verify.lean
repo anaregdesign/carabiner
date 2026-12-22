@@ -1,5 +1,6 @@
 import Lean
 import Host
+import Chart
 
 open Lean
 
@@ -7,15 +8,22 @@ open Lean
 -- dependency outside Lean's three standard logical assumptions.
 run_cmd do
   let env ← getEnv
-  let mods := #[`Host]
+  let mods := #[`Host, `Chart]
   let allowed := #[`propext, `Classical.choice, `Quot.sound]
   for required in #[`Host.irreversible, `Host.noLateProbe, `Host.exact, `Host.unique, `Host.bounded,
       `Host.denial, `Host.afterDrain, `Host.success, `Host.encode_exact, `Host.no_collision, `Host.exact_bytes,
       `Host.conflict, `Host.share, `Host.duplicate, `Host.staleActivation, `Host.separate, `Host.noOvercommit,
       `Host.workerExit, `Host.late, `Host.noMutation, `Host.positive, `Host.handoff_iff, `Host.afterFault, `Host.joinsCommute, `Host.normalHandoff, `Host.lossVisible, `Host.receiverFixed, `Host.serveNoConsumer, `Host.receiverHeadroom,
-      `Host.receiverAccepted, `Host.receiverScale, `Host.combinedOrder, `Host.combinedBounds, `Host.startupStrict, `Host.noReset] do
+      `Host.receiverAccepted, `Host.receiverScale, `Host.combinedOrder, `Host.combinedBounds, `Host.startupStrict, `Host.noReset,
+      `Chart.accepted_iff, `Chart.jobs_iff, `Chart.upgradeSafe, `Chart.boundaries, `Chart.quorum_iff,
+      `Chart.survived, `Chart.singleLoss, `Chart.initial, `Chart.preserve, `Chart.serialLosses,
+      `Chart.duplicateLoss, `Chart.recoveryExample, `Chart.twoLosses, `Chart.colocation] do
     unless (env.find? required).any (·.isTheorem) do
-      throwError "Missing host theorem {required}"
+      throwError "Missing theorem {required}"
+    let some idx := env.getModuleIdxFor? required | throwError "Missing module for {required}"
+    let source := env.allImportedModuleNames[idx.toNat]!
+    unless mods.contains source && source == required.getPrefix do
+      throwError "Unexpected module for {required}"
   let mut thms : Nat := 0
   for (name, info) in env.constants.toList do
     if let some index := env.getModuleIdxFor? name then
@@ -39,3 +47,24 @@ example (s : Host.Stop) (xs : List Host.Notice)
     (bad : s.failed = true ∨ s.expired = true) :
     Host.release (xs.foldl Host.record s) = false :=
   Host.afterFault s xs bad
+
+-- Bind the model to the chart contract, independently of the trace runner.
+example (n : Nat) (i u : Bool) :
+    Chart.accepted n i u = true ↔ 2 ≤ n ∧ n ≤ 2147483647 ∧ (u = true → i = false) :=
+  Chart.accepted_iff n i u
+
+example (n : Nat) (i u : Bool) :
+    Chart.jobs n i u = true ↔ 2 ≤ n ∧ n ≤ 2147483647 ∧ i = true ∧ u = false :=
+  Chart.jobs_iff n i u
+
+example (p : Chart.Placement) (n node : Nat)
+    (h : p.stores.length = 3 ∧ p.stores.Nodup ∧ p.replicas.length = n ∧ p.replicas.Nodup)
+    (size : 2 ≤ n) :
+    (2 ≤ (Chart.lose p node).stores.length ∧ 1 ≤ (Chart.lose p node).replicas.length) ∧
+      n - 1 ≤ (Chart.lose p node).replicas.length :=
+  Chart.singleLoss p n node h size
+
+example (p : Chart.Placement) (n : Nat) (i u : Bool) (events : List Chart.Event)
+    (a : Chart.accepted n i u = true) (h : Chart.spread p n) (ok : Chart.serial n p events) :
+    2 ≤ (events.foldl Chart.step p).stores.length ∧ 1 ≤ (events.foldl Chart.step p).replicas.length :=
+  Chart.serialLosses p n i u events a h ok
