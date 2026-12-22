@@ -13,7 +13,7 @@ PRODUCTS = ("whistle", "searchlight", "flashlight")
 HOSTS = [f"ha-store-{i}-0.ha-peer.check.svc.cluster.local" for i in (1, 2, 3)]
 SEEDS = ",".join(f"{i}=https://{host}:8443" for i, host in enumerate(HOSTS, 1))
 APP = "spiffe://carabiner.local/app"
-PROBE = "spiffe://carabiner.local/probe"
+PROBES = {"startup": "/livez", "liveness": "/livez", "readiness": "/readyz"}
 
 
 def render(chart, *flags, rejection=None, release="ha"):
@@ -25,12 +25,17 @@ def render(chart, *flags, rejection=None, release="ha"):
         return
     assert result.returncode == 0, (flags, result.stderr)
     assert "PRIVATE KEY" not in result.stdout
+    for obsolete in ("CARABINER_TLS_PROBE_", "probe-ca.pem", "-probe-tls", "/tls/probe", "spiffe://carabiner.local/probe"):
+        assert obsolete not in result.stdout, obsolete
     resources = {}
     for obj in yaml.safe_load_all(result.stdout):
         group = resources.setdefault(obj["kind"], {})
         name = obj["metadata"]["name"]
         assert name not in group, ("duplicate", obj["kind"], name)
         group[name] = obj
+    for service in resources["Service"].values():
+        port, = service["spec"]["ports"]
+        assert port["port"] == 8443 and port["targetPort"] in ("https", "rpc")
     return resources
 
 
@@ -123,6 +128,18 @@ def check(resources, replicas, jobs, quorum, remaining):
     check_jobs(resources.get("Job", {}), jobs, env)
 
 
+def check_probes(container, prefix):
+    assert environment(container)[prefix + "_HEALTH_ADDR"] == ":8081"
+    assert named(container["ports"])["health"]["containerPort"] == 8081
+    for phase, path in PROBES.items():
+        probe = container[phase + "Probe"]
+        assert probe["httpGet"] == {"path": path, "port": "health", "scheme": "HTTP"}
+        assert not {"exec", "tcpSocket", "grpc"}.intersection(probe)
+        assert probe["timeoutSeconds"] > 2
+        if phase == "readiness":
+            assert probe["failureThreshold"] == 1
+
+
 def check_stores(resources):
     policy = resources["ConfigMap"]["ha-messaging"]["data"]["policy.json"]
     topics = json.loads(policy)
@@ -139,6 +156,7 @@ def check_stores(resources):
         assert claim["metadata"]["name"] == "data" and claim["spec"]["accessModes"] == ["ReadWriteOnce"]
         store = pod(spec, {"store": {"/tls/store": f"ha-store-{i}-tls"}})["store"]
         assert named(store["volumeMounts"])["data"]["mountPath"] == "/var/lib/hitch"
+        check_probes(store, "HITCH_STORE")
         env = environment(store)
         assert env["HITCH_STORE_DATA_DIR"] == "/var/lib/hitch"
         assert env["HITCH_CLUSTER_INCARNATION"] == {"secretKeyRef": {"name": "ha-cluster", "key": "incarnation"}}
@@ -158,8 +176,7 @@ def check_api(resources, replicas, quorum, remaining):
     assert api["replicas"] - 1 == remaining >= 1
     assert api["strategy"]["rollingUpdate"]["maxUnavailable"] == 0
     permissions = {
-        "carabiner": {f"/tls/{p}": f"ha-{p}-tls" for p in (*PRODUCTS, "server")},
-        "readiness": {"/tls/probe": "ha-probe-tls"}}
+        "carabiner": {f"/tls/{p}": f"ha-{p}-tls" for p in (*PRODUCTS, "server")}}
     if "Job" in resources:
         permissions["wait-for-initialization"] = {}
     else:
@@ -167,14 +184,9 @@ def check_api(resources, replicas, quorum, remaining):
     assert api["template"]["spec"]["serviceAccountName"] == "ha-api"
     assert resources["ServiceAccount"]["ha-api"]["automountServiceAccountToken"] is False
     containers = pod(api, permissions)
-    command = containers["readiness"]["readinessProbe"]["exec"]["command"]
-    assert command[-1] == "ha.check.svc.cluster.local"
-    for token in ("--cacert /tls/probe/ca.pem", "--cert /tls/probe/cert.pem", "--key /tls/probe/key.pem",
-                  "--tlsv1.3", "--resolve", "127.0.0.1", "/readyz", 'test "$status" = 204'):
-        assert token in command[2], token
-    assert "--insecure" not in command[2] and "-k " not in command[2]
     assert named(api["template"]["spec"]["volumes"])["messaging"]["configMap"]["name"] == "ha-messaging"
     server = containers["carabiner"]
+    check_probes(server, "CARABINER")
     assert named(server["volumeMounts"])["messaging"]["mountPath"] == "/etc/whistle"
     env = environment(server)
     assert env["WHISTLE_HITCH_POLICY_FILE"] == "/etc/whistle/policy.json"
@@ -184,8 +196,6 @@ def check_api(resources, replicas, quorum, remaining):
     assert env["CARABINER_WORKERS"] == "whistle,searchlight"
     assert env["CARABINER_TLS_CERT_FILE"] == "/tls/server/cert.pem"
     assert env["CARABINER_TLS_KEY_FILE"] == "/tls/server/key.pem"
-    assert env["CARABINER_TLS_PROBE_CA_FILE"] == "/tls/server/probe-ca.pem"
-    assert json.loads(env["CARABINER_TLS_PROBE_CLIENT_URIS"]) == [PROBE]
     for p in PRODUCTS:
         direct(env, p)
         assert env[p.upper() + "_TLS_CLIENT_CA_FILE"] == "/tls/server/client-ca.pem"
@@ -203,7 +213,6 @@ def check_api(resources, replicas, quorum, remaining):
     assert topic["name"] == "jobs" and sub["name"] == "pull" and sub["redrive_topic"] == "retry-pull"
     assert namespace["name"] == "app" and topic["publish_client_uri"] == sub["pull_client_uri"] == APP
     assert sub["operators"] == [{"name": "operator", "client_uri": "spiffe://carabiner.local/operator"}]
-    assert all(PROBE not in str(v) for k, v in env.items() if k != "CARABINER_TLS_PROBE_CLIENT_URIS")
     return env
 
 
@@ -238,7 +247,9 @@ def main():
     output = subprocess.check_output(
         ["lake", "env", "lean", "-DwarningAsError=true", "--run", "ChartTrace.lean"],
         cwd=HERE.parents[1] / "formal", text=True, timeout=90)
-    rows = [tuple(map(int, line.split())) for line in output.splitlines()]
+    paths, *cases = output.splitlines()
+    assert paths.split() == list(PROBES.values()), "probe paths differ from Lean"
+    rows = [tuple(map(int, line.split())) for line in cases]
     assert all(bit in (0, 1) for row in rows for bit in row[3:5])
     assert [row[:3] for row in rows] == list(product((0, 1, 2, 3, 2147483647, 2147483648), (0, 1), (0, 1)))
     for n, init, upgrade, accepted, jobs, quorum, remaining in rows:
@@ -258,8 +269,9 @@ def main():
 
     for setting, reason in [
         ("carabiner.replicas=2.5", "replicas.*integer"), ("namespace=bad.name", "namespace.*pattern"),
-        ("carabiner.image=mutable:latest", "image.*pattern"), ("probeURI=" + APP, "distinct client"),
-        ("operatorURI=" + PROBE, "distinct client"), ("store.replicas=1", "additional propert")]:
+        ("carabiner.image=mutable:latest", "image.*pattern"), ("probeURI=" + APP, "additional propert"),
+        ("probe.image=obsolete", "additional propert"),
+        ("operatorURI=" + APP, "distinct client"), ("store.replicas=1", "additional propert")]:
         render(chart, "--set", setting, rejection=reason)
     for kind in ("Deployment", "Service", "PodDisruptionBudget"):
         assert "yes" in render(chart, release="yes")[kind]
@@ -279,6 +291,14 @@ def main():
     assert private["selector"] == internal["Service"]["ha"]["spec"]["selector"]
     default = render(chart)
     check(default, 2, False, 2, 1)
+    server, = default["Deployment"]["ha"]["spec"]["template"]["spec"]["containers"]
+    server["livenessProbe"]["httpGet"]["path"] = "/readyz"
+    try:
+        check(default, 2, False, 2, 1)
+    except AssertionError:
+        server["livenessProbe"]["httpGet"]["path"] = "/livez"
+    else:
+        raise AssertionError("dependency-sensitive liveness escaped detection")
     # Reproduce the co-location counterexample by narrowing the selector to one voter.
     spec = default["StatefulSet"]["ha-store-1"]["spec"]["template"]["spec"]
     rules = spec["affinity"]["podAntiAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]
@@ -289,7 +309,7 @@ def main():
         pass
     else:
         raise AssertionError("per-voter anti-affinity escaped detection")
-    print(f"CAR-HA-01..04: {len(rows)} Lean/Helm cases, defaults, private Service, 8 rejections and 1 mutation passed")
+    print(f"CAR-HA-01..04: {len(rows)} Lean/Helm cases, defaults, private Service, 9 rejections and 2 mutations passed")
 
 
 if __name__ == "__main__":

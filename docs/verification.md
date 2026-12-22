@@ -94,11 +94,17 @@ comparisons and kind deployment. GKE checks are manual.
 | Rule | Proven in formal/Chart.lean | Tested | Assumed or unverified |
 | --- | --- | --- | --- |
 | CAR-HA-01 | accepted_iff, quorum_iff, singleLoss, initial, preserve, serialLosses, duplicateLoss, twoLosses and colocation | check.py checks both tiers' selectors and PDBs. kind-smoke.sh checks distinct nodes, loss of one serving replica and a held voter outage. | Healthy, distinct placements per tier and full recovery before each new loss. The proof counts survivors. No guarantee of election timing, storage progress, traffic continuity or zone recovery. |
-| CAR-HA-02 | Host identity rules apply separately. No chart proof of TLS, IAM or Kubernetes policy. | check.py checks Secret mounts, grants, image references and authenticated readiness. The smoke client checks probe success and denied Document access. | Trusted issuers, correct certificates and protected storage. CA compromise and automatic renewal remain outside the model. |
+| CAR-HA-02 | readinessOnly, restartIndependent and readinessRequired determine which probe can depend on workload readiness. No chart proof of TLS, IAM or Kubernetes policy. | check.py checks Secret mounts, grants, image references, all native probes and Service ports. kind-smoke.sh checks anonymous Pod health and denied operator Document access. | Trusted issuers, correct certificates and protected storage. CA compromise and automatic renewal remain outside the model. |
 | CAR-HA-03 | jobs_iff, upgradeSafe and boundaries constrain the install decision. | kind-smoke.sh tests first install, upgrade without bootstrap permissions, replacement, quorum, reuse of exact claims and data. | The operator must establish freshness, compatible manifests and recoverability. No claim about replay of an ambiguous initializer, rollback to a bootstrap revision or recovery from destroyed disks. |
-| CAR-HA-04 | The executable decision functions produce ChartTrace.lean rows. | check.py compares all 24 combinations of six replica counts, both initialization choices and both Helm operations with helm template. It also corrupts an anti-affinity selector. check_flint.py exercises three renders and nine invalid inputs. | Python, the template engine and Kubernetes admission are outside Lean. Public availability and archive integrity require a separate release check. |
+| CAR-HA-04 | The executable decision functions produce ChartTrace.lean rows. | check.py compares all 24 combinations of six replica counts, both initialization choices and both Helm operations with helm template. It also corrupts a liveness path and an anti-affinity selector. check_flint.py exercises three renders and nine invalid inputs. | Python, the template engine and Kubernetes admission are outside Lean. Public availability and archive integrity require a separate release check. |
 
-For 0.2.0 the Flint render checks require Document TTL on initialization, four
+Chart 0.3.0 covers [Issue 19](https://github.com/anaregdesign/carabiner/issues/19).
+Both profiles check that the API Pod has one service container and the
+Store and API Pods use HTTP probes on a separate port. Rendering rejects
+legacy probe values. Test certificates are issued for the API, application
+and operator roles. No health credentials are used.
+
+For 0.2.0 and later the Flint render checks require Document TTL on initialization, four
 Push subscriptions with 65,535 continuations each, no periodic or assignment
 ticks, and matching Store policies for four source and four redrive topics.
 The generic profile omits both options. These offline checks cover deployment

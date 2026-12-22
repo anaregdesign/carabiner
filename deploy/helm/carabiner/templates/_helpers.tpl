@@ -62,7 +62,7 @@ topologySpreadConstraints:
 
 {{- define "carabiner.waitCatalog" -}}
 - name: wait-for-stores
-  image: {{ .root.Values.probe.image | quote }}
+  image: {{ .root.Values.bootstrap.image | quote }}
   {{- include "carabiner.containerSecurity" .root | nindent 2 }}
   resources:
     requests: {cpu: 50m, memory: 64Mi}
@@ -89,4 +89,22 @@ topologySpreadConstraints:
     {{- end }}
   volumeMounts:
     - {name: {{ .volume }}, mountPath: /tls/coordinator, readOnly: true}
+{{- end }}
+
+{{- define "carabiner.probes" -}}
+startupProbe:
+  httpGet: {path: /livez, port: health, scheme: HTTP}
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 120
+livenessProbe:
+  httpGet: {path: /livez, port: health, scheme: HTTP}
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+readinessProbe:
+  httpGet: {path: /readyz, port: health, scheme: HTTP}
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 1
 {{- end }}

@@ -10,7 +10,7 @@ issuers, DNS zones or Google Cloud IAM bindings.
 
 ## Trial in a dedicated namespace
 
-From a checkout, use Helm 4.2.3, kubectl, OpenSSL 3 and Go 1.26.11.
+From a checkout, use Helm 4.2.3, kubectl, curl, OpenSSL 3 and Go 1.26.11.
 Use a fresh namespace. The script creates short-lived credentials in a new
 directory and references the current cluster only by the supplied context.
 Keep the directory private. Never commit it or use this trial PKI in production.
@@ -25,13 +25,16 @@ kubectl --context "$ctx" create namespace "$ns"
 bash deploy/helm/test-pki.sh "$ctx" "$ns" car "$work/pki"
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm install car carabiner/carabiner --version 0.2.0 --kube-context "$ctx" -n "$ns" \
+helm install car carabiner/carabiner --version 0.3.0 --kube-context "$ctx" -n "$ns" \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
 go build -o "$work/smoke" ./deploy/helm/smoke
+for pod in $(kubectl --context "$ctx" -n "$ns" get pods -l app.kubernetes.io/component=api -o name) pod/car-store-{1..3}-0; do
+  bash deploy/helm/probe.sh "$ctx" "$ns" car "$work/pki" "$work/smoke" "$pod" health trial001
+done
 for mode in write read deny; do
   bash deploy/helm/probe.sh "$ctx" "$ns" car "$work/pki" "$work/smoke" service/car "$mode" trial001
 done
-helm upgrade car carabiner/carabiner --version 0.2.0 --kube-context "$ctx" -n "$ns" \
+helm upgrade car carabiner/carabiner --version 0.3.0 --kube-context "$ctx" -n "$ns" \
   --set initialize=false --wait --timeout 15m
 kubectl --context "$ctx" -n "$ns" rollout status deployment/car
 ```
@@ -39,8 +42,11 @@ kubectl --context "$ctx" -n "$ns" rollout status deployment/car
 The smoke client writes a Flashlight document and a Searchlight record and
 publishes, pulls and acknowledges a Whistle message. Use an empty test
 queue and a fresh ID for each write. Check ambiguous outcomes before retrying.
-Use a Pod name in place of service/car to test a specific replica. The probe
-client must receive HTTP 204 on readiness and permission denied on Document Get.
+The health test forwards Pod port 8081 to loopback and expects anonymous
+GET and HEAD to return 204 on both probes. Only RPC port 8443 goes through
+the Service. The Whistle operator test client must receive permission
+denied on Document Get. Use a Pod name in place of service/car to test a
+specific replica. See [probe migration](carabiner/README.md#private-probes-and-migration).
 
 After the trial follow the [shutdown procedure](carabiner/README.md#lifecycle).
 Record each PVC, PV, reclaim policy and cloud disk ID. Only in this disposable
@@ -60,7 +66,7 @@ flowchart LR
   end
   subgraph K["GKE Autopilot"]
     L["Internal TCP 8443<br/>TLS passthrough"]
-    A["Carabiner × 2<br/>1 serving identity<br/>1 probe identity<br/>3 coordinator identities"]
+    A["Carabiner × 2<br/>1 serving identity<br/>3 coordinator identities"]
     H1["Store 1 · PVC 1<br/>hitch://store/1"]
     H2["Store 2 · PVC 2<br/>hitch://store/2"]
     H3["Store 3 · PVC 3<br/>hitch://store/3"]
@@ -75,18 +81,17 @@ flowchart LR
   A -.->|Whistle Push + Google ID token| W
 ```
 
-The two replicas share five leaf identities. Each Store uses one leaf for
-both peer and server connections. The generic smoke caller adds one,
-for nine total. Flint instead uses **two** client identities, for ten
-total across the data path. This count excludes CA certificates, separately
-issued operator or Searchlight clients, endpoint TLS for Flint and rotation
-overlap. A Pod count does not determine issuance volume.
+The two replicas share four leaf identities. Each Store uses one leaf for
+both peer and server connections. The trial adds an application caller
+and a Whistle operator for nine total. Both test keys stay local. Flint
+uses two client identities for nine total across its data path, excluding
+any separate operator or Searchlight callers. These counts exclude CA
+certificates, endpoint TLS for Flint and rotation overlap. A Pod count does not determine issuance volume.
 
 | Issuer and scope | Private key location | Trust and renewal |
 | --- | --- | --- |
 | Hitch PKI | Three per-Store Secrets and one coordinator Secret per product | Hitch requires `hitch://store/I` and `hitch://coordinator/PRODUCT`. Use a private issuer supporting these exact URI SANs. |
-| Serving CA | API server Secret shared across replicas | Include the Kubernetes Service DNS and the private name used from Cloud Run. Distribute its public roots to the probe and clients. |
-| Probe CA | Readiness container in each API Pod | The probe URI receives no application grants. |
+| Serving CA | API server Secret shared across replicas | Include the Kubernetes Service DNS and the private name used from Cloud Run. Distribute its public roots to clients. |
 | Document and publisher CAs | Separate Secret Manager versions mounted by Flint | The Server, Worker and init use Document. Only the Server needs the publisher key. Mount separate trusted CA bundles for these roles in Carabiner. |
 
 Google Certificate Authority Service accepted the serving and SPIFFE
@@ -100,7 +105,7 @@ usages each identity may obtain. Never grant application Pods CA signing rights.
 
 For a trial with an **existing** dedicated Google CA Pool, set the following
 before test-pki.sh. The script generates keys locally and submits CSRs
-only for the server, probe and test caller. The Hitch test issuer stays
+only for the server and two test callers. The Hitch test issuer stays
 local. Certificate issuance incurs fees. No API or CA is created by the script.
 
 ```sh
@@ -142,10 +147,10 @@ public Service or terminate mTLS at an HTTP proxy.
 
 ## Flint profile
 
-Chart 0.2.0 follows [Flint #82](https://github.com/anaregdesign/flint/issues/82).
+Chart 0.3.0 follows [Flint #82](https://github.com/anaregdesign/flint/issues/82).
 The Flint profile requires a fresh Flashlight Namespace and Whistle Keyspace.
 Provision empty storage and migrate explicitly when changing an existing deployment.
-The previous chart pins different product manifests.
+Chart 0.1.0 used different product manifests.
 
 Set `FLINT_CARABINER_URL=https://carabiner.example.internal:8443`,
 `FLINT_NAMESPACE=flint` and `FLINT_CARABINER_CA_FILE` on all Flint roles.
@@ -173,10 +178,10 @@ only on Flint Server. Flint needs no Hitch private keys.
 ```sh
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm install car carabiner/carabiner --version 0.2.0 -n backend \
+helm install car carabiner/carabiner --version 0.3.0 -n backend \
   -f deploy/helm/flint.yaml -f private.yaml --set-string flint.workerOrigin="$WORKER_URL" \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
-helm upgrade car carabiner/carabiner --version 0.2.0 -n backend \
+helm upgrade car carabiner/carabiner --version 0.3.0 -n backend \
   -f deploy/helm/flint.yaml -f private.yaml --set-string flint.workerOrigin="$WORKER_URL" \
   --set initialize=false --wait --timeout 15m
 ```

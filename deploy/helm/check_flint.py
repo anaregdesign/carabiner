@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from check import HERE, environment, named, render
+from check import HERE, check_probes, environment, named, render
 
 # anaregdesign/flint#82
 LANES = {
@@ -22,7 +22,9 @@ PUBLISHER = "spiffe://flint.local/publisher"
 def check_profile(resources, namespace, fresh):
     pod = resources["Deployment"]["ha"]["spec"]["template"]["spec"]
     assert pod["serviceAccountName"] == "carabiner-flint-push"
-    env = environment(named(pod["containers"])["carabiner"])
+    server, = pod["containers"]
+    check_probes(server, "CARABINER")
+    env = environment(server)
     assert "FLASHLIGHT_TTL_COLLECTIONS" not in env
     assert json.loads(env["FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS"]) == [DOCUMENT]
     assert json.loads(env["FLASHLIGHT_NAMESPACES"]) == [namespace]
@@ -42,6 +44,7 @@ def check_profile(resources, namespace, fresh):
     policy = resources["ConfigMap"]["ha-messaging"]["data"]["policy.json"]
     for workload in resources["StatefulSet"].values():
         store, = workload["spec"]["template"]["spec"]["containers"]
+        check_probes(store, "HITCH_STORE")
         assert environment(store)["HITCH_STORE_MESSAGING"] == policy
     topics = json.loads(policy)
     bindings = {t["id"]: t for t in topics}
@@ -84,7 +87,7 @@ def main():
     render(chart, *profile, rejection="workerOrigin")
     for setting, error in [
         ("flint.documentURI=" + PUBLISHER, "distinct Document"),
-        ("flint.publisherURI=spiffe://carabiner.local/probe", "distinct Document"),
+        ("flint.publisherURI=spiffe://carabiner.local/search", "distinct Document"),
         ("flint.documentURI=spiffe://carabiner.local/search", "distinct Document"),
         ("flint.publisherURI=spiffe://carabiner.local/operator", "distinct Document"),
         ("flint.serviceAccountName=default", "serviceAccountName"),

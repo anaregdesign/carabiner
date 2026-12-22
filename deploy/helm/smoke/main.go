@@ -27,7 +27,7 @@ func main() {
 	dir := flag.String("tls", "", "directory with ca.pem, cert.pem and key.pem")
 	ns := flag.String("namespace", "app", "product Namespace")
 	id := flag.String("id", "", "unique lowercase alphanumeric run ID")
-	mode := flag.String("mode", "read", "write, read or deny (with the probe identity)")
+	mode := flag.String("mode", "read", "write, read or deny (with the Whistle operator identity)")
 	flag.Parse()
 	if *server == "" || *dir == "" || !regexp.MustCompile(`^[a-z0-9]+$`).MatchString(*id) ||
 		(*mode != "read" && *mode != "write" && *mode != "deny") || flag.NArg() != 0 {
@@ -77,12 +77,12 @@ func run(ctx context.Context, url, server, dir, ns, id, mode string) error {
 			return err
 		}
 		resp.Body.Close()
-		if resp.StatusCode != http.StatusNoContent {
-			return fmt.Errorf("readyz: %s", resp.Status)
+		if resp.StatusCode != http.StatusNotFound {
+			return fmt.Errorf("expected 404 for /readyz on the RPC listener, got %s", resp.Status)
 		}
 		_, err = db.Get(ctx, key)
 		if connect.CodeOf(err) != connect.CodePermissionDenied {
-			return fmt.Errorf("expected permission_denied for probe Get, got %v", err)
+			return fmt.Errorf("expected permission_denied for operator Get, got %v", err)
 		}
 		return nil
 	}

@@ -19,7 +19,7 @@
 | G12 | admission | Permission to occupy a slot of a product pool. | CAR-06 |
 | G13 | dispatch | Selecting one registered handler for a request. | CAR-01 |
 | G14 | RPC | A Connect procedure defined by a product descriptor. | CAR-01, CAR-HA-02, CAR-HA-03 |
-| G15 | listener | A socket accepting connections for one protocol. | CAR-04 |
+| G15 | listener | A socket accepting connections for one protocol. | CAR-04, CAR-HA-02 |
 | G16 | deadline | Latest permitted completion time. Equality means expired. | CAR-07, CAR-08 |
 | G17 | scrape | A request for one product's Prometheus metrics. | CAR-05 |
 | G18 | event | A notification to check durable work. | CAR-09 |
@@ -33,8 +33,8 @@
 | G28 | unary | One request with one response. | CAR-06 |
 | G29 | manifest | Durable product configuration checked on opening storage. | CAR-04, CAR-HA-03 |
 | G30 | metrics | Product counters and measurements exposed to an authorized client. | CAR-07 |
-| G32 | liveness | Whether the local process can answer independently of storage and drain. | CAR-07 |
-| G33 | startup | Time from loading configuration to the first admission. | CAR-04, CAR-HA-03 |
+| G32 | liveness | Whether the local process can answer independently of storage and drain. | CAR-07, CAR-HA-02 |
+| G33 | startup | Time from loading configuration to the first admission. | CAR-04, CAR-HA-02, CAR-HA-03 |
 | G34 | shutdown | Time from drain until exit or the shutdown deadline. | CAR-08 |
 | G35 | recovery | Reopening durable state and resuming pending work after interruption. | CAR-09, CAR-HA-03 |
 | G36 | storage | The durable product data held by Hitch. | CAR-03, CAR-HA-03 |
@@ -59,7 +59,7 @@
 | G56 | voter | A Store participating in a decision for a replicated group. | CAR-HA-01 |
 | G57 | quorum | A strict majority of voters, two of three here. | CAR-HA-01 |
 | G58 | node | A Kubernetes machine identified by its hostname label, distinct from the Carabiner host process. | CAR-HA-01, CAR-HA-03 |
-| G59 | Pod | A Kubernetes unit of containers scheduled together on one node. | CAR-HA-01 |
+| G59 | Pod | A Kubernetes unit of containers scheduled together on one node. | CAR-HA-01, CAR-HA-02 |
 | G60 | anti-affinity | Mandatory separation of Pods with matching labels across nodes. | CAR-HA-01 |
 | G61 | healthy | All three voters and every configured Carabiner replica are ready and reachable with working storage. | CAR-HA-01, CAR-HA-03 |
 | G62 | PodDisruptionBudget | Constraint on voluntary evictions through the Kubernetes eviction API. | CAR-HA-01 |
@@ -77,9 +77,11 @@
 | G74 | private key | Confidential part of a TLS credential held by one principal. | CAR-HA-02 |
 | G75 | Helm release | One named instance of a chart and its revision history. | CAR-HA-03 |
 | G76 | fresh storage | Empty storage with no existing product data or pending initialization. | CAR-HA-03 |
-| G77 | health listener | Optional private HTTP listener serving only probes. | CAR-04, CAR-07, CAR-09 |
+| G77 | health listener | Optional private HTTP listener serving only probes. | CAR-04, CAR-07, CAR-09, CAR-HA-02 |
 | G78 | readiness check | One bounded evaluation of the selected runtimes. | CAR-07 |
 | G79 | cache | The last completed readiness check result, valid for less than one second from completion. | CAR-07 |
+| G80 | Service | Kubernetes endpoint routing traffic to selected Pods. | CAR-HA-02 |
+| G81 | sidecar | Additional container running with the application in one Pod. | CAR-HA-02 |
 
 ## Rules
 
@@ -125,7 +127,7 @@ With Whistle workers selected, register one receiver in the shared Camp pool. Us
 Render three Hitch Store voters, one Pod per StatefulSet. The chart accepts integer Carabiner replica counts from 2 through 2147483647 inclusive, default 2. The upper limit is the Kubernetes int32 limit for replicas. Reject 1 and 2147483648. Run one Deployment in the all role with Direct SDK access. Require node anti-affinity separately for Stores and for Carabiner replicas. A node may run both. Set the Store PodDisruptionBudget to `minAvailable` 2 and the Carabiner PodDisruptionBudget to `maxUnavailable` 1. From healthy placement, loss of any one node leaves a quorum and at least one Carabiner replica. Progress requires communication, working disks, a leader and client reconnection. A second node loss before repair can break quorum.
 
 ### CAR-HA-02
-Use existing Secrets for TLS keys, the cursor key and the cluster incarnation. Keep private keys out of chart values and rendered resources. Give each Store its own PVC and credentials. Mount only the private keys needed by each container. The chart for Carabiner 0.6.0 requires an authenticated readiness probe and exact product grants. Reject a probe identity used for a product RPC. Preserve Store names, cluster incarnation, trust roots and disks on reuse.
+Use existing Secrets for TLS keys, the cursor key and the cluster incarnation. Keep private keys out of chart values and rendered resources. Give each Store its own PVC and credentials. Mount only the private keys needed by each container. Require TLS and exact product grants for each RPC identity. Use native HTTP probes for each Carabiner and Store Pod without credentials or a sidecar. Startup and liveness use `/livez`. Readiness uses `/readyz`. The health listener uses port 8081. Each Service publishes only port 8443. Preserve Store names, cluster incarnation, trust roots and disks on reuse.
 
 ### CAR-HA-03
 With other settings valid, the chart renders Searchlight and Flashlight initialization Jobs exactly on an install with `initialize=true`. Reject `initialize=true` on upgrade. Default to `initialize=false` and omit initialization on reuse. Whistle can create its manifest on startup. The operator must verify fresh storage before enabling initialization. An install cannot infer freshness. Never roll back a Helm release to a revision with initialization Jobs. Check authenticated RPCs across replica replacement and Store recovery. Wait for healthy placement before disruption of another node. Verify stored data after reuse.

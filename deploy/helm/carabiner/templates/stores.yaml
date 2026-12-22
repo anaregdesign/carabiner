@@ -68,6 +68,7 @@ spec:
             {{- toYaml $.Values.store.resources | nindent 12 }}
           ports:
             - {name: rpc, containerPort: 8443}
+            - {name: health, containerPort: 8081}
           env:
             - name: HITCH_STORE_ID
               value: {{ $id | quote }}
@@ -87,9 +88,8 @@ spec:
             - {name: HITCH_TLS_CERT_FILE, value: /tls/store/cert.pem}
             - {name: HITCH_TLS_KEY_FILE, value: /tls/store/key.pem}
             - {name: HITCH_TLS_CA_FILE, value: /tls/store/ca.pem}
-          readinessProbe:
-            tcpSocket: {port: rpc}
-            periodSeconds: 3
+            - {name: HITCH_STORE_HEALTH_ADDR, value: ":8081"}
+          {{- include "carabiner.probes" $ | nindent 10 }}
           volumeMounts:
             - {name: data, mountPath: /var/lib/hitch}
             - {name: credentials, mountPath: /tls/store, readOnly: true}
