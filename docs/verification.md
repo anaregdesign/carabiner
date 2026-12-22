@@ -36,7 +36,7 @@ Set `CARABINER_BINARY` to test an existing Linux executable for the Docker host 
 | CAR-12 | receiverFixed, serveNoConsumer, receiverHeadroom, receiverAccepted and receiverScale | TestReceiverOracle, TestWaitingReceiver and the Whistle handoff fixture with two Namespaces and three source partitions | Whistle registers exactly one aggregate task, Camp checks its reservation, Hitch bounds each physical stream | General transport liveness, end-to-end fairness and a fixed memory footprint for membership data |
 | CAR-SCALE-01 | combinedBounds, combinedOrder | TestCombinedBudget, TestCombined, TestNineStores | Cost declarations | Total process memory bound |
 | CAR-SCALE-02 | startupStrict, noReset | TestStartupBoundary, TestStartupRollback | Cooperative cancellation | Elapsed time of a stuck system call |
-| CAR-SCALE-03 | handoff_iff, joinsCommute, afterFault | TestProductHandoff, TestNineStores, TestScopeQualification | Durable assignment fencing | Recovery SLA across clusters |
+| CAR-SCALE-03 | handoff_iff, joinsCommute, afterFault | TestProductHandoff, TestHTTP2ResetBlocksHandoff, TestListenerCloseErrorJoinsAndCloses, TestNineStores, TestScopeQualification | Durable assignment fencing | Recovery SLA across clusters |
 | CAR-SCALE-04 | receiverScale, combinedBounds | TestReceiverOracle, TestScopeQualification | Pinned Go toolchain for sampling | Fleet capacity |
 
 

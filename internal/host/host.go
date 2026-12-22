@@ -23,6 +23,9 @@ type host struct {
 	handlers  map[string]http.Handler
 	pool      *workerpool.Pool
 	running   atomic.Bool
+	admission sync.Mutex
+	sealed    bool
+	requests  sync.WaitGroup
 	close     func() error
 }
 
@@ -139,7 +142,25 @@ func (h *host) probe(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	w.WriteHeader(204)
 }
+
+// HTTP/2 can retire a canceled stream before the handler returns. Count
+// admitted handlers independently of the transport's idle connections.
+func (h *host) admit() bool {
+	h.admission.Lock()
+	defer h.admission.Unlock()
+	if h.sealed {
+		return false
+	}
+	h.requests.Add(1)
+	return true
+}
+
 func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !h.admit() {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	defer h.requests.Done()
 	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 || len(r.TLS.PeerCertificates) == 0 || len(r.TLS.PeerCertificates[0].URIs) != 1 || r.TLS.PeerCertificates[0].URIs[0] == nil {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -267,6 +288,10 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 		}
 	}
 	deadline, stop := context.WithTimeout(context.Background(), h.grace)
+	// Seal before draining, so no Add can race the final Wait.
+	h.admission.Lock()
+	h.sealed = true
+	h.admission.Unlock()
 	defer stop()
 	if h.pool != nil {
 		if cause != nil {
@@ -289,13 +314,12 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 				phase(start, h.plans[i].product, "rpc-drain", nil)
 			}
 		}
+		var shutdownErr error
 		if ln != nil {
-			if err := server.Shutdown(deadline); err != nil {
-				done <- errors.Join(cause, err)
-				return
-			}
+			shutdownErr = server.Shutdown(deadline)
 		}
 		joined := time.Now()
+		h.requests.Wait()
 		group.Wait()
 		phase(joined, "carabiner", "join", poolErr)
 		// Both exits are visible after the join, even when the shutdown
@@ -304,7 +328,7 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 		if reason == nil {
 			reason = listenerErr
 		}
-		done <- h.finishShutdown(deadline, reason, poolErr)
+		done <- h.finishShutdown(deadline, errors.Join(reason, shutdownErr), poolErr)
 	}()
 	select {
 	case err := <-done:

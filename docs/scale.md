@@ -40,7 +40,12 @@ authorization and terminal failures fail closed. Operators replace a
 failed process. The host does not replay writes. The supervisor stops
 admission on signal, drains RPCs and joins active workers, attempts
 conditional handoff and then closes resources. All shutdown phases
-share one deadline. A timeout, missing confirmation or failed join
+share one deadline. In the Lean model `rpcDone` requires sealed admission,
+a stopped listener and the return of every admitted handler, including
+probes and canceled HTTP/2 streams. Client disconnect alone cannot
+establish this condition. Listener shutdown errors count as a failure
+even after the stop signal. Join and clean up within the same deadline,
+skip handoff and report unconfirmed release. A timeout, missing confirmation or failed join
 requires lease expiry for affected work. Never assume release on crash.
 Discovery, worker identities and placement remain external.
 
@@ -50,7 +55,7 @@ Discovery, worker identities and placement remain external.
 | --- | --- | --- |
 | CAR-SCALE-01 | combinedBounds, combinedOrder | TestCombinedBudget, TestCombined |
 | CAR-SCALE-02 | startupStrict, noReset | TestStartupBoundary, TestStartupRollback |
-| CAR-SCALE-03 | handoff_iff, afterFault, joinsCommute | TestJoinedHandoff, TestNineStores, TestProductHandoff |
+| CAR-SCALE-03 | handoff_iff, afterFault, joinsCommute | TestJoinedHandoff, TestNineStores, TestProductHandoff, TestHTTP2ResetBlocksHandoff, TestListenerCloseErrorJoinsAndCloses |
 | CAR-SCALE-04 | receiverScale, combinedBounds | TestReceiverOracle, TestCombinedBudget, TestScopeQualification |
 
 Assume cooperative cancellation and durable fencing by Hitch. Proofs do
