@@ -1,5 +1,8 @@
 name = "carabiner"
-defaultTargets = ["Host"]
+defaultTargets = ["Host", "Chart"]
 [[lean_lib]]
 name = "Host"
+leanOptions = {warningAsError = true}
+[[lean_lib]]
+name = "Chart"
 leanOptions = {warningAsError = true}

@@ -1,0 +1,125 @@
+# Carabiner HA
+
+Three Hitch Store voters keep their own disks. Two Carabiner replicas serve
+Whistle, Searchlight and Flashlight over one mTLS endpoint. Each runs the
+Whistle delivery and Searchlight maintenance workers. Flashlight has no
+asynchronous indexes in these profiles. No Gateway is needed.
+
+This chart targets Kubernetes 1.31 or later. Use Helm 4.2.3, working Pod DNS,
+a dynamic ReadWriteOnce StorageClass, and at least three schedulable nodes.
+Each tier requires distinct hostnames. The default prefers zone diversity.
+Set `store.requireThreeZones=true` on a regional cluster with three available
+zones and a topology-aware StorageClass with WaitForFirstConsumer. Each of
+the first three Stores must then land in a different zone. Keep room for
+one extra API Pod during rolling updates. Three kind workers on one host
+exercise scheduling, with no physical failure isolation.
+
+## Install
+
+Use a dedicated Kubernetes namespace. Create the Secrets below before install.
+The [operator guide](https://github.com/anaregdesign/carabiner/blob/main/deploy/helm/README.md)
+covers a disposable test, Google CA Service and the separate Flint profile.
+
+```sh
+helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
+helm repo update carabiner
+helm show values carabiner/carabiner --version 0.1.0
+# Empty storage only. The example assumes the release name car and namespace backend.
+helm install car carabiner/carabiner --version 0.1.0 -n backend \
+  --set initialize=true --wait --wait-for-jobs --timeout 15m
+kubectl -n backend get jobs,pods,pdb,pvc
+kubectl -n backend rollout status deployment/car
+# Retire the one-time initialization Jobs and their read permissions.
+helm upgrade car carabiner/carabiner --version 0.1.0 -n backend \
+  --set initialize=false --wait --timeout 15m
+```
+
+Use the same values files and deployment settings on both commands. Change
+only `initialize`. The release name starts with a lowercase letter, uses
+lowercase letters, digits and hyphens, and has at most 40 characters.
+Connect to `https://car.backend.svc.cluster.local:8443` over TLS 1.3.
+The default ClusterIP accepts the configured identities. NetworkPolicy
+restricts Store ingress to this release on clusters with policy enforcement.
+
+## Identity and persistent state
+
+For release R, Kubernetes namespace N and cluster domain D, pre-create
+the following Secrets. Every TLS Secret includes `cert.pem` (leaf first,
+then intermediates) and matching `key.pem`. A CA file contains public trust
+anchors. Keep issuer private keys outside Kubernetes. Reuse the same trusted
+identities when adding replicas. Restrict Secret access, Pod creation and
+exec within this namespace.
+
+| Secret | Additional files | Leaf requirements |
+| --- | --- | --- |
+| R-store-I-tls for I = 1, 2, 3 | ca.pem | clientAuth and serverAuth, one URI `hitch://store/I`, DNS `R-store-I-0.R-peer.N.svc.D` |
+| R-whistle-tls, R-searchlight-tls, R-flashlight-tls | ca.pem | clientAuth, one `hitch://coordinator/PRODUCT` URI using the lowercase product name |
+| R-server-tls | client-ca.pem, probe-ca.pem, cursor | serverAuth, DNS `R.N.svc.D` plus any private DNS name that clients use |
+| R-probe-tls | ca.pem | clientAuth, one URI equal to probeURI. Trust the server CA. |
+| R-cluster | incarnation | No TLS files. Exactly 32 nonzero hexadecimal digits as a whole, no newline. |
+
+Generate `incarnation` once with `openssl rand -hex 16 | tr -d '\n'` and
+`cursor` once with `openssl rand 32` (32 binary bytes). Store both securely.
+The six Store and coordinator Secrets use Hitch trust anchors. For the
+Flint profile include `flashlight-ca.pem` and `whistle-ca.pem` in R-server-tls
+as well. Use separate client trust domains for those products. The two
+API Pods reference the same set of Secrets. Only the readiness container
+mounts the probe key. The caller's client key stays with the caller.
+
+## Defaults and sizing
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| carabiner.replicas | 2 | Minimum 2. The schema upper bound is the Kubernetes int32 limit. Actual capacity depends on placement and quotas. |
+| namespace | app | Product Namespace. Keep it stable across upgrades. |
+| clusterDomain | cluster.local | DNS suffix used by the server certificate and seed origins. |
+| clientURI | spiffe://carabiner.local/app | Document calls, articles index access and jobs publish/pull in the default profile. Use the separate Flint configuration for Flint. |
+| probeURI | spiffe://carabiner.local/probe | Readiness only, HTTP 204. |
+| operatorURI | spiffe://carabiner.local/operator | Separate Whistle operator grant without payload inspection or discard. |
+| initialize | false | Enable once for empty storage. |
+| store.storageClass, store.size | cluster default, 20Gi | Per Store. Plan for WAL, checkpoints and compaction headroom. |
+| store.requireThreeZones | false | Require three zones for Store Pods on supported clusters. |
+| carabiner.resources, store.resources | see values.yaml | Starting requests per container. Measure usage with the intended workloads. |
+| gkeInternal | omitted | Optional private GKE TCP Service requiring explicit source ranges. |
+| flint.enabled | false | Dedicated storage and grants for a Flint issuer. |
+
+The default configuration registers the `articles` index with one `body`
+field, the `jobs` topic, its `pull` subscription and the `retry-pull` redrive
+topic. It initializes an empty Flashlight document store. Each Whistle
+topic uses 64 MiB retention with retain-until-ack. Monitor lag and pressure.
+Pin the five images in values.yaml together. A new chart version can reuse
+the same Carabiner image.
+
+## Lifecycle
+
+* On a fresh install two Jobs wait for an authenticated Hitch catalog
+  lookup before writing. Only a read-only preflight may be retried after
+  interruption. The Pod deadline is 600 seconds. A failed write can have
+  committed. Inspect both Jobs and product manifests before recovery.
+  Never blindly rerun an initializer against existing state.
+* Until the first upgrade, retain both completed Jobs and bootstrap RBAC.
+  A short-lived projected token is available only to an initContainer
+  checking those Jobs. The first upgrade removes the token, Jobs and
+  temporary permissions while keeping the API ServiceAccount. Subsequent
+  Pod startup waits for an authenticated catalog lookup.
+* Never roll back to an initialization revision or use automatic rollback
+  during the first upgrade. Check compatibility before every change.
+  Keep Namespace, grants, topic routing, partition counts, DNS and
+  persistent identities stable. A values change alone cannot migrate data.
+* Store updates use OnDelete. Replace one Store at a time, after backup.
+  A TCP readiness check only establishes that the port is open. Confirm
+  catalog and shard progress, replica catch-up and client reads before the
+  next disruption. See [Hitch operations](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/operations.md).
+  PodDisruptionBudgets constrain voluntary evictions. They cannot prevent
+  direct deletion or hardware failures.
+* For TLS rotation, overlap old and new trust roots before replacing leaves.
+  Preserve the cursor and incarnation. Roll API Pods, verify the new
+  certificate and readiness on each, then remove obsolete trust after every
+  peer has migrated. Store certificate changes require serial replacement.
+  Monitor expiry and provision an external renewal process.
+* Before planned full removal, drain clients, scale the Deployment to zero
+  and wait for the API Pods to exit while Stores can still serve handoff.
+  Uninstall with foreground deletion. PVCs and external Secrets survive
+  Helm uninstall. Reinstall with the original release name, namespace, PVCs,
+  Secrets and settings, and `initialize=false`. Deleting a namespace can
+  destroy its disks. A retained PVC does not replace a tested backup.

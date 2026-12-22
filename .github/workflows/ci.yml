@@ -35,7 +35,7 @@ jobs:
 
       - name: Verify module and implementation
         run: |
-          test -z "$(gofmt -l cmd internal integration)"
+          test -z "$(gofmt -l cmd internal integration deploy/helm/smoke)"
           test "$(go mod edit -json | jq '.Replace | length')" = 0
           go mod tidy -diff
           go mod verify
@@ -76,3 +76,31 @@ jobs:
 
       - name: Replay, audit and compare
         run: bash scripts/verify.sh
+      - name: Install chart tools
+        run: bash deploy/helm/ci-tools.sh
+      - name: Compare the chart package with Lean and check Flint bindings
+        run: |
+          helm lint --strict deploy/helm/carabiner
+          helm package deploy/helm/carabiner -d "$RUNNER_TEMP"
+          python3 deploy/helm/check.py "$RUNNER_TEMP"/carabiner-*.tgz
+          python3 deploy/helm/check_flint.py "$RUNNER_TEMP"/carabiner-*.tgz
+          echo 'CAR-HA-01 through CAR-HA-04 · Lean audit, 24 package comparisons and Flint bindings passed.' >> "$GITHUB_STEP_SUMMARY"
+
+  chart:
+    name: Install, disrupt and reopen the HA chart on kind
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: '**/go.sum'
+      - name: Install pinned Helm and kind
+        run: bash deploy/helm/ci-tools.sh kind
+      - name: Exercise the default profile in an isolated cluster
+        run: |
+          bash deploy/helm/kind-smoke.sh
+          echo 'CAR-HA-03 · mTLS, denial, replica replacement, quorum and retained data passed on kind.' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,100 @@
+"""Check the optional Flint bindings offline. Never contact a Worker or Google IAM."""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+from check import HERE, environment, named, render
+
+# anaregdesign/flint at 2eb7d27958add640921eda281d2e6ff7c5e293cf
+# docs/flashlight.md and deploy/kubernetes/README.md
+LANES = {
+    "reconcile": (1, 5, "1s", "8s"),
+    "mail.auth": (4, 6, "1s", "15s"),
+    "mail.notification": (2, 8, "2s", "60s"),
+    "events": (2, 10, "5s", "5m"),
+    "purge": (2, 12, "5s", "10m"),
+}
+ORIGIN = "https://worker-test-000000000000.asia-northeast1.run.app"
+DOCUMENT = "spiffe://flint.local/document"
+PUBLISHER = "spiffe://flint.local/publisher"
+
+
+def check_profile(resources, namespace, fresh):
+    pod = resources["Deployment"]["ha"]["spec"]["template"]["spec"]
+    assert pod["serviceAccountName"] == "carabiner-flint-push"
+    env = environment(named(pod["containers"])["carabiner"])
+    assert json.loads(env["FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS"]) == [DOCUMENT]
+    assert json.loads(env["FLASHLIGHT_NAMESPACES"]) == [namespace]
+    assert env["FLASHLIGHT_TLS_CLIENT_CA_FILE"] == "/tls/server/flashlight-ca.pem"
+    assert env["WHISTLE_TLS_CLIENT_CA_FILE"] == "/tls/server/whistle-ca.pem"
+    assert json.loads(env["SEARCHLIGHT_INDEXES"])[0]["writers"] == ["spiffe://carabiner.local/search"]
+    assert ("Job" in resources) == fresh
+    if fresh:
+        init = resources["Job"]["ha-init-flashlight"]["spec"]["template"]["spec"]
+        settings = environment(named(init["containers"])["initialize"])
+        assert settings["FLASHLIGHT_NAMESPACE"] == namespace
+        assert json.loads(settings["FLASHLIGHT_INDEXES"]) == [
+            {"collection": "flint", "name": name, "fields": [{"path": [key], "type": "int64"}]}
+            for name, key in [("by_expiry", "expiry_ms"), ("by_audit_expiry", "audit_order")]]
+
+    policy = resources["ConfigMap"]["ha-messaging"]["data"]["policy.json"]
+    for workload in resources["StatefulSet"].values():
+        store, = workload["spec"]["template"]["spec"]["containers"]
+        assert environment(store)["HITCH_STORE_MESSAGING"] == policy
+    topics = json.loads(policy)
+    bindings = {t["id"]: t for t in topics}
+    assert len(bindings) == len(topics) == 10
+    routes, = json.loads(env["WHISTLE_NAMESPACES"])
+    assert routes["name"] == namespace
+    sources = named(routes["topics"])
+    assert sources.keys() == {"flint." + lane for lane in LANES}
+    for lane, (partitions, attempts, first, maximum) in LANES.items():
+        name = "flint." + lane
+        source = sources[name]
+        group = name + ".worker"
+        assert source["publish_client_uri"] == PUBLISHER
+        assert source.get("tick_on_assignment", False) == (lane == "reconcile")
+        assert source.get("tick_interval") == ("30s" if lane == "reconcile" else None)
+        sub, = source["subscriptions"]
+        assert sub["name"] == group and sub["redrive_topic"] == name + ".redrive"
+        assert sub["operators"] == [{"name": "operator", "client_uri": "spiffe://carabiner.local/operator"}]
+        assert "pull_client_uri" not in sub and sub["max_in_flight"] == partitions
+        assert sub["push"] == {"endpoint": f"{ORIGIN}/push/{lane}", "audience": ORIGIN, "timeout": "20s"}
+        assert sub["retry"] == {"max_attempts": attempts, "initial_backoff": first,
+                                "max_backoff": maximum, "multiplier": 2, "jitter": True}
+        for topic in (bindings[name], bindings[sub["redrive_topic"]]):
+            assert topic["keyspace"] == "whistle." + namespace and topic["partitions"] == partitions
+            assert topic["publishers"] == ["whistle"] and topic["groups"] == {group: ["whistle"]}
+            assert topic["retain_until_ack"] is True
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("Run with Python assertions enabled")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("chart", nargs="?", type=Path, default=HERE / "carabiner")
+    chart = parser.parse_args().chart.resolve()
+    profile = ["-f", HERE / "flint.yaml"]
+    args = [*profile, "--set-string", "flint.workerOrigin=" + ORIGIN]
+    check_profile(render(chart, *args, "--set", "initialize=true"), "flint", True)
+    check_profile(render(chart, *args, "--is-upgrade"), "flint", False)
+    check_profile(render(chart, *args, "--set", "namespace=issuer"), "issuer", False)
+    render(chart, *profile, rejection="workerOrigin")
+    for setting, error in [
+        ("flint.documentURI=" + PUBLISHER, "distinct Document"),
+        ("flint.publisherURI=spiffe://carabiner.local/probe", "distinct Document"),
+        ("flint.documentURI=spiffe://carabiner.local/search", "distinct Document"),
+        ("flint.publisherURI=spiffe://carabiner.local/operator", "distinct Document"),
+        ("flint.serviceAccountName=default", "serviceAccountName"),
+        ("flint.workerOrigin=http://worker.run.app", "workerOrigin"),
+        ("flint.workerOrigin=" + ORIGIN + "/push", "workerOrigin"),
+        ("flint.workerOrigin=" + ORIGIN + ".invalid", "workerOrigin"),
+    ]:
+        render(chart, *args, "--set-string", setting, rejection=error)
+    print("Flint profile: 3 renders and 9 rejections passed, 2 indexes and 5 Push routes checked")
+
+
+if __name__ == "__main__":
+    main()

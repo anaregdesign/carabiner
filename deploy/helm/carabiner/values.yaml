@@ -1,0 +1,38 @@
+# Only enable during the first install into empty storage.
+initialize: false
+clusterDomain: cluster.local
+# Product Namespace, independent of the Kubernetes namespace.
+namespace: app
+clientURI: spiffe://carabiner.local/app
+probeURI: spiffe://carabiner.local/probe
+operatorURI: spiffe://carabiner.local/operator
+
+# Optional fresh-storage profile. See deploy/helm/flint.yaml for required inputs.
+flint:
+  enabled: false
+
+carabiner:
+  replicas: 2
+  # v0.5.0
+  image: ghcr.io/anaregdesign/carabiner@sha256:25b35e2f8f87033cb144d50158acf9706fc35d72bf521f9b8e66187646622898
+  resources:
+    requests: {cpu: 500m, memory: 1536Mi}
+
+store:
+  # v0.23.1
+  image: ghcr.io/anaregdesign/hitch-store@sha256:0d3f2a8920b3e4d1c63bfec1a3bd72142f0368c76413bdcb5024010b125d0328
+  requireThreeZones: false
+  storageClass: ""
+  size: 20Gi
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+
+probe:
+  # curl 8.24.0
+  image: docker.io/curlimages/curl@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+
+# Initialization only. Match the hosted server modules in go.mod.
+searchlight:
+  image: ghcr.io/anaregdesign/searchlight@sha256:3f1be0f36bb57ed42d065b95823e381b5fde8e87796958fbe1a4bb0cc7fa8115
+flashlight:
+  image: ghcr.io/anaregdesign/flashlight@sha256:ae46ae8c98de37d34865c0a14ddfc3a6345e8ce902dedfe305d6647116ff91e3

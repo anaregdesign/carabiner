@@ -1,0 +1,25 @@
+{{- with .Values.gkeInternal }}
+{{- if not (contains "-gke." $.Capabilities.KubeVersion.Version) }}
+{{- fail "gkeInternal requires a GKE cluster version" }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-internal
+  labels:
+    {{- include "carabiner.labels" $ | nindent 4 }}
+  annotations:
+    networking.gke.io/load-balancer-type: "Internal"
+    {{- with .addressName }}
+    networking.gke.io/load-balancer-ip-addresses: {{ . | quote }}
+  {{- end }}
+spec:
+  type: LoadBalancer
+  loadBalancerSourceRanges:
+    {{- toYaml .sourceRanges | nindent 4 }}
+  selector:
+    {{- include "carabiner.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: api
+  ports:
+    - {name: https, protocol: TCP, port: 8443, targetPort: https}
+{{- end }}
