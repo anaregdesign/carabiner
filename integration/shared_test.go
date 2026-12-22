@@ -45,6 +45,7 @@ func replica(t *testing.T, port int, mode string) target {
 
 	m := settings()
 	m["CARABINER_MODE"] = mode
+	m["CARABINER_POOL_STREAMS"] = "1"
 	return startWith(t, m, addr)
 }
 func startWith(t *testing.T, m map[string]string, addr string) target {

@@ -1,6 +1,6 @@
 # Carabiner service contract
 
-[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) covers worker handoff. The glossary and eleven rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
+[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) covers worker handoff. [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) covers the shared receiver. The glossary and twelve rules below specify the host. Product specifications govern storage, delivery, request limits and permissions.
 
 ## Glossary
 
@@ -50,6 +50,10 @@
 | G47 | quiesce | Stop new worker admission while allowing running tasks to finish. | CAR-08 |
 | G48 | join | Wait until every admitted task or request returns and gives up borrowed resources. | CAR-08 |
 | G49 | lease | Limited time during which an assignment remains valid. | CAR-11 |
+| G50 | receiver | A single Camp task that waits for Whistle deliveries and dispatches work. | CAR-12 |
+| G51 | member | One Topic partition and Group within a Keyspace. | CAR-12 |
+| G52 | SubscribeMany | Hitch operation that returns deliveries for multiple members over one logical subscription. | CAR-12 |
+| G53 | reservation | Capacity held until the task returns. | CAR-12 |
 
 ## Rules
 
@@ -85,3 +89,6 @@ Every replica opens the same product definitions. A client selects a Namespace e
 
 ### CAR-11
 Only a planned shutdown with successful worker and RPC completion can start handoff. In worker and all roles with Whistle workers, call `ReleaseAssignments` once after both joins and strictly before the deadline, while clients remain open. Whistle checks ownership of each assignment through Hitch. A failed handoff fails shutdown. A missed release or crash relies on lease expiry for recovery. A serve replica never releases assignments. Accept a replacement consuming queued work after release. Reject a release during active use, at the deadline or after unexpected worker exit.
+
+### CAR-12
+With Whistle workers selected, register one receiver in the shared Camp pool. Use Whistle to open SubscribeMany for all members. Keep the receiver reservation independent of the number of Namespaces and members. A serve replica registers none. Reject a second receiver or a byte limit that cannot fit the receiver and the largest other task together. A receiver waiting for a delivery occupies no worker, stream or control slot. Allow other work during the wait. On quiesce stop the wait, join admitted tasks and follow CAR-11. After a crash use durable assignment state to resume. Never acknowledge on receipt alone.

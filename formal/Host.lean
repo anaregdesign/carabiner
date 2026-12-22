@@ -282,3 +282,43 @@ theorem lossVisible (s : Stop) (c : Bool) (h : release s = true) :
     cleanExit s true c = false := by simp [cleanExit,h]
 
 end Host
+
+namespace Host
+
+-- CAR-12. A serving replica shares storage without opening a receiver.
+-- The Whistle runtime supplies one aggregate registration. An unrelated
+-- task and the receiver must fit at the same time in either order.
+inductive Role where
+  | serve | worker | all
+  deriving DecidableEq, Repr
+
+def receivers : Role → Nat → Nat
+  | .serve, _ => 0
+  | .worker, _ | .all, _ => 1
+
+def receiverFits (r : Role) (members bytes other budget : Nat) (duplicate : Bool) : Bool :=
+  decide (receivers r members = 0) ||
+    (!duplicate && decide (0 < bytes) && decide (bytes + other ≤ budget))
+
+theorem receiverFixed (r : Role) (a b : Nat) :
+    receivers r a = receivers r b ∧ receivers r a ≤ 1 := by
+  cases r <;> simp [receivers]
+
+theorem serveNoConsumer (a : Nat) : receivers .serve a = 0 := rfl
+
+theorem receiverHeadroom (r : Role) (n b o cap : Nat) (dup : Bool)
+    (active : receivers r n = 1) (ok : receiverFits r n b o cap dup = true) :
+    dup = false ∧ 0 < b ∧ b + o ≤ cap := by
+  simp [receiverFits,active] at ok
+  exact ⟨ok.1.1,ok.1.2,ok.2⟩
+
+theorem receiverAccepted (r : Role) (n b o cap : Nat)
+    (positive : 0 < b) (room : b + o ≤ cap) :
+    receiverFits r n b o cap false = true := by
+  simp [receiverFits,positive,room]
+
+theorem receiverScale (r : Role) (m n b o cap : Nat) (d : Bool) :
+    receiverFits r m b o cap d = receiverFits r n b o cap d := by
+  simp [receiverFits,(receiverFixed r m n).1]
+
+end Host
