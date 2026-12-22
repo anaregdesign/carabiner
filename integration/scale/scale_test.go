@@ -53,6 +53,7 @@ const namespaces = 9
 func launch(t *testing.T, id string, port int) (string, func()) {
 	t.Helper()
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	healthAddr := fmt.Sprintf("127.0.0.1:%d", port+1000)
 	var declarations []string
 	for i := range namespaces {
 		declarations = append(declarations, fmt.Sprintf(`{"name":"t%d","topics":[{"name":"jobs","publish_client_uri":"spiffe://whistle.test/app","subscriptions":[{"name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull","operators":[{"name":"ops","client_uri":"spiffe://whistle.test/ops"}]}]}]}`, i))
@@ -62,7 +63,7 @@ func launch(t *testing.T, id string, port int) (string, func()) {
 	p.Env = []string{
 		"CARABINER_PRODUCTS=whistle", "CARABINER_MODE=all", "CARABINER_WORKERS=whistle", "CARABINER_POOL_WORKERS=1", "CARABINER_POOL_STREAMS=1",
 		"CARABINER_LISTEN_ADDR=" + addr, "CARABINER_TLS_CERT_FILE=/test/server/cert.pem", "CARABINER_TLS_KEY_FILE=/test/server/key.pem",
-		"CARABINER_TLS_PROBE_CA_FILE=/test/probe/ca.pem", `CARABINER_TLS_PROBE_CLIENT_URIS=["spiffe://test/probe"]`,
+		"CARABINER_HEALTH_ADDR=" + healthAddr,
 		"WHISTLE_TLS_CLIENT_CA_FILE=/test/whistle/ca.pem", "WHISTLE_HITCH_MODE=direct", "WHISTLE_HITCH_SEEDS=1=https://store-1:8443,2=https://store-2:8443,3=https://store-3:8443",
 		"WHISTLE_HITCH_CERT_FILE=/test/coordinator/cert.pem", "WHISTLE_HITCH_KEY_FILE=/test/coordinator/key.pem", "WHISTLE_HITCH_CA_FILE=/test/coordinator/ca.pem",
 		"WHISTLE_HITCH_POLICY_FILE=/test/policy.json", "WHISTLE_CONSUMER_ID=" + id, "WHISTLE_NAMESPACES=[" + strings.Join(declarations, ",") + "]",
@@ -85,7 +86,7 @@ func launch(t *testing.T, id string, port int) (string, func()) {
 		}
 	})
 	t.Cleanup(stop)
-	probe := client(t, "probe")
+	probe := &http.Client{Timeout: 3 * time.Second}
 	base := "https://" + addr
 	for until := time.Now().Add(40 * time.Second); time.Now().Before(until); {
 		select {
@@ -93,7 +94,7 @@ func launch(t *testing.T, id string, port int) (string, func()) {
 			t.Fatalf("early exit %s %v", id, err)
 		default:
 		}
-		r, e := probe.Get(base + "/readyz")
+		r, e := probe.Get("http://" + healthAddr + "/readyz")
 		if e == nil {
 			r.Body.Close()
 			if r.StatusCode == 204 {

@@ -25,10 +25,10 @@ GOWORK=off bash integration/run.sh shared
 For a deployment with preprovisioned storage and keys, see the [RPC settings](deploy/serve.env) and [maintenance settings](deploy/worker.env) for two Searchlight indexes. The files use Docker env-file syntax. The service account needs read access to its own mounted files as UID 65532. Never place secret contents in the env file.
 
 ~~~sh
-docker run --rm --network backend -p 8443:8443 --env-file deploy/serve.env \
-  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.6.0
-docker run --rm --network backend --env-file deploy/worker.env \
-  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.6.0
+docker run --rm --network backend -p 127.0.0.1:8443:8443 -p 127.0.0.1:8081:8081 --env-file deploy/serve.env \
+  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.7.0
+docker run --rm --network backend -p 127.0.0.1:8082:8081 --env-file deploy/worker.env \
+  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.7.0
 ~~~
 
 Provision each index with the Searchlight initialization command before starting replicas. In this example, first configure a one-partition Hitch Topic named `searchlight-maintenance` in `searchlight.flint` for both indexes with publisher and `searchlight-maintain` Group grants. Apply [the product's maintenance policy](https://github.com/anaregdesign/searchlight/blob/server/v0.9.0/docs/maintenance.md) and match its registration on every writer and worker. The cursor key is a shared 32-byte file across serving replicas.
@@ -38,11 +38,11 @@ Provision each index with the Searchlight initialization command before starting
 | Setting | Value |
 | --- | --- |
 | `CARABINER_PRODUCTS` | Defaults to `whistle,searchlight,flashlight`. For Flint use `whistle,flashlight`. |
-| `CARABINER_MODE` | `serve` runs RPCs. `worker` runs only selected jobs without a listener. The default `all` combines them. |
+| `CARABINER_MODE` | `serve` runs RPCs. `worker` runs selected jobs without an RPC listener. The default `all` combines them. |
 | `CARABINER_WORKERS` | Comma-separated subset of products. Required in worker mode, forbidden in serve mode. In all mode it defaults to Whistle when enabled. Include Whistle explicitly if selecting additional jobs alongside it. |
 | `CARABINER_LISTEN_ADDR` | Defaults to `:8443`. Use a numeric port from 1 through 65535. |
 | `CARABINER_TLS_CERT_FILE`, `CARABINER_TLS_KEY_FILE` | Required PEM server chain and key when serving. |
-| `CARABINER_TLS_PROBE_CA_FILE`, `CARABINER_TLS_PROBE_CLIENT_URIS` | Required probe trust bundle and JSON array of exact client URIs when serving. |
+| `CARABINER_HEALTH_ADDR` | Optional private HTTP address for every role. Omit to disable. Use a separate port, e.g. `:8081` inside a Pod or `127.0.0.1:8081` on a host. |
 | `CARABINER_STARTUP_TIMEOUT` | Positive Go duration, default `60s`. One deadline covers configuration, product startup, registration and listener binding. |
 | `CARABINER_POOL_RECEIVERS` | Process-wide Receiver limit for background work, default `2`. Set `0` to disable Receivers. |
 | `CARABINER_PROBE_TIMEOUT`, `CARABINER_SHUTDOWN_TIMEOUT` | Positive Go durations. Defaults are `2s` shared across readiness checks and `10s` for graceful shutdown. |
@@ -53,7 +53,7 @@ For [combined hosting](docs/scale.md), reserve one Receiver each for Whistle del
 
 Whistle reserves 8 MiB, including a 4 MiB body window for at most eight outstanding events. The Hitch SDK groups assigned [SubscribeMany](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/design/subscribe-many.md) members by destination. Frame credits can circulate among more than eight Stores. The independent physical stream, metadata and registration limits still apply. See the [Whistle receiver contract](https://github.com/anaregdesign/whistle/blob/server/v0.15.0/docs/receiver.md) and [verification](docs/verification.md).
 
-When using worker mode omit all listener and probe TLS settings. Do not set standalone product listener addresses or serving certificates. Product parsers validate their own remaining settings.
+When using worker mode omit `CARABINER_LISTEN_ADDR` and the Carabiner serving certificate and key. Do not set standalone product listener addresses or serving certificates. Product parsers validate their own remaining settings.
 
 * [Whistle](https://github.com/anaregdesign/whistle/blob/server/v0.15.0/docs/configuration.md) requires Hitch Direct, either `WHISTLE_NAMESPACES` or `WHISTLE_NAMESPACES_FILE` with explicit names, the complete messaging policy, caller trust roots and Topics. Use URI grants for publication. Push destinations keep their own credentials. Whistle owns subscription leases, due times, retries and recovery. One manifest can remain after failed startup. Set `max_continuations` on a Push subscription during fresh Keyspace initialization to allow durable checkpoints.
 * [Searchlight](https://github.com/anaregdesign/searchlight/blob/server/v0.9.0/docs/configuration.md) accepts multiple entries in `SEARCHLIGHT_INDEXES` with an explicit `namespace` and local `name`. Enable `maintenance_events` per index after provisioning Hitch PubSub. Maintenance reconciles on startup, after missed notifications and for time-dependent cleanup.
@@ -67,12 +67,19 @@ Each product resolves `<product>.<namespace>`, for example `whistle.flint`, `sea
 
 Give an external load balancer, DNS resolver or service registry the replica addresses. A Kubernetes Service is one option. Use TCP with TLS passthrough and a certificate for the externally advertised hostname. Every replica must see the same grants, manifests, cursor keys and Hitch cluster. There is no process registry or connection affinity requirement. HTTP/2 connections and live streams stay on their chosen replica until reconnected.
 
-Check `/livez` and `/readyz` using GET or HEAD over TLS 1.3 with a probe identity. A deployment can use an external probe client such as curl. Expect an empty 204 on success. Readiness becomes 503 on failure or drain. In serve mode it reflects storage availability. Monitor delivery and projection progress separately. In all mode any worker exit triggers drain. Scrape `/whistle/metrics`, `/searchlight/metrics` and `/flashlight/metrics` separately with the respective product grants.
+Enable the private HTTP listener with `CARABINER_HEALTH_ADDR`. Use GET or HEAD without credentials. The Docker examples above bind health to loopback only. Keep the health port off public networks, Services and Ingress.
 
 ~~~sh
-curl --fail --silent --show-error --cacert server-ca.pem --cert probe.crt --key probe.key \
-  https://api.example.org:8443/readyz
+curl -i http://127.0.0.1:8081/livez
+curl -i http://127.0.0.1:8081/readyz
+curl -i http://127.0.0.1:8082/readyz  # worker
 ~~~
+
+* `/livez` returns 204 while the host can answer, including startup and drain. It never contacts storage.
+* `/readyz` returns 204 when the role can accept work. Expect 503 during startup, drain, a failed check or timeout. Requests share one evaluation, with a two-second default deadline across products. Both success and failure are reused for less than one second. Local admission and the worker pool are checked on each request.
+* Serving checks each enabled product. Whistle uses storage readiness in `serve` and includes delivery when running workers. The host supervises Searchlight maintenance and Flashlight projection through the shared pool. Monitor backlog and actual progress separately. Every probe response has an empty body and disables caching.
+
+When upgrading to v0.7.0, remove `CARABINER_TLS_PROBE_CA_FILE` and `CARABINER_TLS_PROBE_CLIENT_URIS` from the new replicas. Startup rejects these obsolete settings. Switch monitoring from the mTLS origin to the private HTTP listener per replica. Retire the old probe credentials after the last old replica drains. RPCs and scrapes stay on TLS 1.3 with mandatory client certificates. Scrape `/whistle/metrics`, `/searchlight/metrics` and `/flashlight/metrics` with the respective product grants.
 
 For scheduled maintenance, keep a replacement Worker available and use Hitch v0.23.1 with the matching Whistle policy. No discovery service is embedded. A separate `serve` replica can keep serving requests throughout a Worker rollout.
 

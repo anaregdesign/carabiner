@@ -52,8 +52,6 @@ leaf test/operator clientAuth URI:hitch://operator/ops
 leaf test/coordinator clientAuth URI:hitch://coordinator/client
 ca endpoint
 leaf test/server serverAuth IP:127.0.0.1,DNS:localhost
-ca probe
-leaf test/probe clientAuth URI:spiffe://test/probe
 ca whistle
 leaf test/whistle clientAuth URI:spiffe://whistle.test/app
 leaf test/pull clientAuth URI:spiffe://whistle.test/pull

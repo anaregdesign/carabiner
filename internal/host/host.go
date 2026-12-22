@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -22,6 +21,7 @@ type host struct {
 	instances []instance
 	handlers  map[string]http.Handler
 	pool      *workerpool.Pool
+	probes    *probes
 	running   atomic.Bool
 	admission sync.Mutex
 	sealed    bool
@@ -111,36 +111,12 @@ func (h *host) ready(parent context.Context) bool {
 	ctx, cancel := context.WithTimeout(parent, h.timeout)
 	defer cancel()
 	for _, in := range h.instances {
-		if in.check != nil && !in.check(ctx) {
+		if in.check != nil && (!in.check(ctx) || phaseError(ctx) != nil) {
 			return false
 		}
 	}
 	end, _ := ctx.Deadline()
 	return ctx.Err() == nil && time.Now().Before(end) && h.active()
-}
-func (h *host) probe(w http.ResponseWriter, r *http.Request, id string) {
-	w.Header().Set("Cache-Control", "no-store")
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.WriteHeader(405)
-		return
-	}
-	if !h.probes[id] {
-		w.WriteHeader(403)
-		return
-	}
-	opts := x509.VerifyOptions{Roots: h.probeCA, Intermediates: x509.NewCertPool(), KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}
-	for _, cert := range r.TLS.PeerCertificates[1:] {
-		opts.Intermediates.AddCert(cert)
-	}
-	if _, err := r.TLS.PeerCertificates[0].Verify(opts); err != nil {
-		w.WriteHeader(403)
-		return
-	}
-	if r.URL.Path == "/readyz" && !h.ready(r.Context()) {
-		w.WriteHeader(503)
-		return
-	}
-	w.WriteHeader(204)
 }
 
 // HTTP/2 can retire a canceled stream before the handler returns. Count
@@ -175,10 +151,6 @@ func (h *host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if path == "/livez" || path == "/readyz" {
-		h.probe(w, r, id)
-		return
-	}
 	if !h.active() {
 		w.WriteHeader(503)
 		return
@@ -209,10 +181,35 @@ func Run(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
-	h, ln, e := startHost(ctx, c, at, (&net.ListenConfig{}).Listen)
+	return run(ctx, c, at, (&net.ListenConfig{}).Listen)
+}
+
+func run(ctx context.Context, c config, at time.Time, listen binder) error {
+	startup, cancel := context.WithDeadline(ctx, at.Add(c.startup))
+	defer cancel()
+	var p *probes
+	if c.healthAddr != "" {
+		ln, err := listen(startup, "tcp", c.healthAddr)
+		if err != nil {
+			return fmt.Errorf("bind health listener: %w", err)
+		}
+		p = newProbes(c.timeout)
+		go p.serve(ln, cancel)
+	}
+	h, ln, e := startHost(startup, c, at, listen)
+	cancel()
 	phase(at, "carabiner", "startup", e)
 	if e != nil {
+		if p != nil {
+			cleanup, stop := context.WithTimeout(context.Background(), c.grace)
+			defer stop()
+			e = errors.Join(e, p.shutdown(cleanup))
+		}
 		return e
+	}
+	if p != nil {
+		h.probes = p
+		p.target.Store(h)
 	}
 	return h.run(ctx, ln)
 }
@@ -279,8 +276,15 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 			fail(err)
 		})
 	}
+	var probeDone <-chan struct{}
+	if h.probes != nil {
+		probeDone = h.probes.done
+	}
 	var cause error
 	select {
+	case <-probeDone:
+		h.running.Store(false)
+		cause = h.probes.err
 	case cause = <-failed:
 	case <-ctx.Done():
 		if !h.running.Swap(false) {
@@ -288,6 +292,9 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 		}
 	}
 	deadline, stop := context.WithTimeout(context.Background(), h.grace)
+	if h.probes != nil {
+		h.probes.drain()
+	}
 	// Seal before draining, so no Add can race the final Wait.
 	h.admission.Lock()
 	h.sealed = true
@@ -321,6 +328,9 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 		joined := time.Now()
 		h.requests.Wait()
 		group.Wait()
+		if h.probes != nil {
+			shutdownErr = errors.Join(shutdownErr, h.probes.shutdown(deadline))
+		}
 		phase(joined, "carabiner", "join", poolErr)
 		// Both exits are visible after the join, even when the shutdown
 		// signal closed admission before the listener reported its error.
@@ -340,6 +350,9 @@ func (h *host) run(ctx context.Context, ln net.Listener) error {
 	cancel()
 	abort()
 	_ = server.Close()
+	if h.probes != nil {
+		_ = h.probes.server.Close()
+	}
 	return errors.Join(cause, context.DeadlineExceeded, h.unconfirmed())
 }
 

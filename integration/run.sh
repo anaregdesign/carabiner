@@ -64,8 +64,6 @@ CERT
 ca stores
 for n in 1 2 3; do leaf "store-$n" serverAuth,clientAuth "DNS:store-$n,URI:hitch://store/$n"; done
 for p in whistle searchlight flashlight; do leaf "client/$p-store" clientAuth "URI:hitch://coordinator/$p-fixture"; done
-ca probes
-leaf client/probe clientAuth URI:spiffe://test/probe
 ca endpoint
 leaf client/server serverAuth IP:127.0.0.1,DNS:localhost
 for p in whistle searchlight flashlight; do
@@ -75,9 +73,6 @@ for p in whistle searchlight flashlight; do
     leaf "client/$p-reader" clientAuth "URI:spiffe://$p.test/reader"
     leaf "client/$p-duplicate" clientAuth "URI:spiffe://$p.test/app,URI:spiffe://$p.test/app"
     leaf "client/$p-none" clientAuth "DNS:localhost"
-    if [[ "$p" = searchlight ]]; then
-        leaf client/wrong-probe clientAuth URI:spiffe://test/probe
-    fi
     if [[ "$p" = whistle ]]; then
         leaf client/pull clientAuth URI:spiffe://whistle.test/pull
         leaf client/ops clientAuth URI:spiffe://whistle.test/ops

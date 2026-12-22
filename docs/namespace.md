@@ -18,7 +18,7 @@ Use the [host glossary](contract.md#glossary) for shared terms such as product, 
 
 ## CAR-NS-01 · Dispatch and authorization
 
-The RPC path selects the product. The product validates the explicit Namespace. Every request for a scoped resource must identify it unambiguously. Credentials authenticate the caller. A verified URI, request header or deployment name cannot override the selection. Preserve mutual TLS, service grants, product trust roots, probe permissions and admission controls. End-user authorization belongs to the calling service. Deploy the endpoint behind that check. Do not add per-Namespace user roles, certificates or access lists.
+The RPC path selects the product. The product validates the explicit Namespace. Every request for a scoped resource must identify it unambiguously. Credentials authenticate the caller. A verified URI, request header or deployment name cannot override the selection. Preserve mutual TLS, service grants, product trust roots and admission controls. End-user authorization belongs to the calling service. Deploy the endpoint behind that check. Do not add per-Namespace user roles, certificates or access lists.
 
 - **Accept** · One verified service with the requisite grants calls `flint` and `preview`. Each operation observes only the selected data.
 - **Reject** · A missing or unknown Namespace, an unauthorized service or an attempt to substitute a raw Keyspace cannot reach product data. An unknown procedure still returns 404.
