@@ -75,15 +75,22 @@ check. A storage outage can remove API Pods from service without forcing
 a liveness restart. Services expose only port 8443. Keep the health port
 off external routes and restrict Pod access to trusted networks.
 
-When upgrading from chart 0.2.0, use the new defaults and reapply your
-deployment settings with `initialize=false`. Remove `probeURI` and `probe`
-from saved values. Use `bootstrap.image` for a custom digest-pinned curl
-image. Only initContainers need it. Update the chart and images together.
-Keep the old probe Secret and `probe-ca.pem` until all old API Pods have
-drained. Then retire the Secret and remove the obsolete CA file from
-the server Secret, preserving every other file. Keep the product trust
-bundles, caller grants, cluster incarnation, cursor key and disks intact.
-Follow the serial Store replacement procedure below.
+When upgrading from chart 0.2.0, start with the 0.3.0 defaults. Reapply
+your deployment settings with `initialize=false`. Remove `probeURI` and
+`probe` overrides from the new values file. Use `bootstrap.image` for a
+custom digest-pinned curl image. Only initContainers need it. Update the
+chart and images together. Preserve all product trust bundles, grants,
+cluster incarnation, cursor key and disks. Follow the serial Store
+replacement procedure below.
+
+Keep `R-probe-tls` and the `probe-ca.pem` entry in `R-server-tls` until
+all 0.2.0 API Pods have drained **and** the rollback window has closed.
+Helm does not manage these Secrets. If you have removed either, restore
+both before rolling back to 0.2.0. Verify that the probe certificate is
+valid, matches the old `probeURI` and is trusted by `probe-ca.pem`. The
+sidecar also needs a valid server CA in `R-probe-tls/ca.pem`. Roll back
+only to a compatible revision with `initialize=false`. When you retire the
+probe credentials, preserve every other file in `R-server-tls`.
 
 ## Defaults and sizing
 
