@@ -15,8 +15,8 @@
 {{- define "carabiner.whistle" -}}
 {{- $v := .Values -}}
 {{- $f := $v.flint -}}
-{{- if and $f.enabled (ne (len (uniq (list $v.clientURI $v.operatorURI $v.probeURI $f.documentURI $f.publisherURI))) 5) -}}
-{{- fail "Flint requires distinct Document, publisher, Searchlight, operator and probe URIs" -}}
+{{- if and $f.enabled (ne (len (uniq (list $v.clientURI $v.operatorURI $f.documentURI $f.publisherURI))) 4) -}}
+{{- fail "Flint requires distinct Document, publisher, Searchlight and operator URIs" -}}
 {{- end -}}
 {{- $policy := list -}}
 {{- $routes := list -}}

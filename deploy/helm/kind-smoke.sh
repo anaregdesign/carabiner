@@ -98,6 +98,9 @@ wait_for_ha
 volumes=$(claims)
 account=$(account_uid)
 api_pods
+for pod in "${pods[@]}" pod/car-store-{1..3}-0; do
+  probe "$pod" health
+done
 probe "${pods[0]}" write
 probe "${pods[1]}" read
 probe "service/$release" deny
@@ -114,7 +117,10 @@ wait_for_ha
 survivor=${pods[1]}
 api_pods
 for pod in "${pods[@]}"; do
-  if [[ $pod != "$survivor" ]]; then probe "$pod" read; fi
+  if [[ $pod != "$survivor" ]]; then
+    probe "$pod" health
+    probe "$pod" read
+  fi
 done
 
 # Keep one voter down throughout the check. Only retry reads during elections.
@@ -128,6 +134,7 @@ done
 "${k[@]}" scale statefulset/car-store-1 --replicas=1
 "${k[@]}" wait --for=create pod/car-store-1-0 --timeout=2m
 wait_for_ha
+probe pod/car-store-1-0 health
 probe "service/$release" read
 
 "${h[@]}" uninstall "$release" --wait --cascade=foreground --timeout 4m

@@ -23,14 +23,14 @@ covers a disposable test, Google CA Service and the separate Flint profile.
 ```sh
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm show values carabiner/carabiner --version 0.2.0
+helm show values carabiner/carabiner --version 0.3.0
 # Empty storage only. The example assumes the release name car and namespace backend.
-helm install car carabiner/carabiner --version 0.2.0 -n backend \
+helm install car carabiner/carabiner --version 0.3.0 -n backend \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
 kubectl -n backend get jobs,pods,pdb,pvc
 kubectl -n backend rollout status deployment/car
 # Retire the one-time initialization Jobs and their read permissions.
-helm upgrade car carabiner/carabiner --version 0.2.0 -n backend \
+helm upgrade car carabiner/carabiner --version 0.3.0 -n backend \
   --set initialize=false --wait --timeout 15m
 ```
 
@@ -54,8 +54,7 @@ exec within this namespace.
 | --- | --- | --- |
 | R-store-I-tls for I = 1, 2, 3 | ca.pem | clientAuth and serverAuth, one URI `hitch://store/I`, DNS `R-store-I-0.R-peer.N.svc.D` |
 | R-whistle-tls, R-searchlight-tls, R-flashlight-tls | ca.pem | clientAuth, one `hitch://coordinator/PRODUCT` URI using the lowercase product name |
-| R-server-tls | client-ca.pem, probe-ca.pem, cursor | serverAuth, DNS `R.N.svc.D` plus any private DNS name that clients use |
-| R-probe-tls | ca.pem | clientAuth, one URI equal to probeURI. Trust the server CA. |
+| R-server-tls | client-ca.pem, cursor | serverAuth, DNS `R.N.svc.D` plus any private DNS name that clients use |
 | R-cluster | incarnation | No TLS files. Exactly 32 nonzero hexadecimal digits as a whole, no newline. |
 
 Generate `incarnation` once with `openssl rand -hex 16 | tr -d '\n'` and
@@ -63,8 +62,35 @@ Generate `incarnation` once with `openssl rand -hex 16 | tr -d '\n'` and
 The six Store and coordinator Secrets use Hitch trust anchors. For the
 Flint profile include `flashlight-ca.pem` and `whistle-ca.pem` in R-server-tls
 as well. Use separate client trust domains for those products. The two
-API Pods reference the same set of Secrets. Only the readiness container
-mounts the probe key. The caller's client key stays with the caller.
+API Pods reference the same set of Secrets. The caller's client key stays
+with the caller.
+
+## Private probes and migration
+
+Kubelet sends HTTP GET directly to port 8081 on every Carabiner and Store
+Pod. No credentials or sidecar are needed. Startup and liveness use
+`/livez`. Readiness uses `/readyz`. Successful probes return 204 with an
+empty body. Expect 503 for readiness during startup, drain or a failed
+check. A storage outage can remove API Pods from service without forcing
+a liveness restart. Services expose only port 8443. Keep the health port
+off external routes and restrict Pod access to trusted networks.
+
+When upgrading from chart 0.2.0, start with the 0.3.0 defaults. Reapply
+your deployment settings with `initialize=false`. Remove `probeURI` and
+`probe` overrides from the new values file. Use `bootstrap.image` for a
+custom digest-pinned curl image. Only initContainers need it. Update the
+chart and images together. Preserve all product trust bundles, grants,
+cluster incarnation, cursor key and disks. Follow the serial Store
+replacement procedure below.
+
+Keep `R-probe-tls` and the `probe-ca.pem` entry in `R-server-tls` until
+all 0.2.0 API Pods have drained **and** the rollback window has closed.
+Helm does not manage these Secrets. If you have removed either, restore
+both before rolling back to 0.2.0. Verify that the probe certificate is
+valid, matches the old `probeURI` and is trusted by `probe-ca.pem`. The
+sidecar also needs a valid server CA in `R-probe-tls/ca.pem`. Roll back
+only to a compatible revision with `initialize=false`. When you retire the
+probe credentials, preserve every other file in `R-server-tls`.
 
 ## Defaults and sizing
 
@@ -74,7 +100,6 @@ mounts the probe key. The caller's client key stays with the caller.
 | namespace | app | Product Namespace. Keep it stable across upgrades. |
 | clusterDomain | cluster.local | DNS suffix used by the server certificate and seed origins. |
 | clientURI | spiffe://carabiner.local/app | Document calls, articles index access and jobs publish/pull in the default profile. Use the separate Flint configuration for Flint. |
-| probeURI | spiffe://carabiner.local/probe | Readiness only, HTTP 204. |
 | operatorURI | spiffe://carabiner.local/operator | Separate Whistle operator grant without payload inspection or discard. |
 | initialize | false | Enable once for empty storage. |
 | store.storageClass, store.size | cluster default, 20Gi | Per Store. Plan for WAL, checkpoints and compaction headroom. |
@@ -107,9 +132,9 @@ the same Carabiner image.
   Keep Namespace, grants, topic routing, partition counts, DNS and
   persistent identities stable. A values change alone cannot migrate data.
 * Store updates use OnDelete. Replace one Store at a time, after backup.
-  A TCP readiness check only establishes that the port is open. Confirm
+  Store readiness covers local recovery and admission. Confirm quorum,
   catalog and shard progress, replica catch-up and client reads before the
-  next disruption. See [Hitch operations](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/operations.md).
+  next disruption. See [Hitch operations](https://github.com/anaregdesign/hitch/blob/v0.24.0/docs/operations.md).
   PodDisruptionBudgets constrain voluntary evictions. They cannot prevent
   direct deletion or hardware failures.
 * For TLS rotation, overlap old and new trust roots before replacing leaves.

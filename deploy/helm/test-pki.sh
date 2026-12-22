@@ -65,7 +65,8 @@ if [[ -n ${PRIVATE_DNS:-} ]]; then
   dns="$dns,DNS:$PRIVATE_DNS"
 fi
 leaf server serving serverAuth "DNS:$dns"
-for role in probe app; do
+# Keep the operator key local. It has no Document grant.
+for role in operator app; do
   leaf "$role" clients clientAuth "URI:spiffe://carabiner.local/$role"
   cp serving.pem "$role/ca.pem"
 done
@@ -75,5 +76,4 @@ openssl rand -hex 16 | tr -d '\n' > incarnation
 for role in store-1 store-2 store-3 whistle searchlight flashlight; do
   secret "$role" --from-file=ca.pem=stores.pem
 done
-secret server --from-file=client-ca.pem=clients.pem --from-file=probe-ca.pem=clients.pem --from-file=cursor
-secret probe --from-file=probe/ca.pem
+secret server --from-file=client-ca.pem=clients.pem --from-file=cursor

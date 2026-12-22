@@ -17,6 +17,7 @@ run_cmd do
       `Host.conflict, `Host.share, `Host.duplicate, `Host.staleActivation, `Host.separate, `Host.noOvercommit,
       `Host.workerExit, `Host.late, `Host.noMutation, `Host.positive, `Host.handoff_iff, `Host.afterFault, `Host.joinsCommute, `Host.normalHandoff, `Host.lossVisible, `Host.receiverFixed, `Host.serveNoConsumer, `Host.receiverHeadroom,
       `Host.receiverAccepted, `Host.receiverScale, `Host.combinedOrder, `Host.combinedBounds, `Host.startupStrict, `Host.noReset,
+      `Chart.readinessOnly, `Chart.restartIndependent, `Chart.readinessRequired,
       `Chart.accepted_iff, `Chart.jobs_iff, `Chart.upgradeSafe, `Chart.boundaries, `Chart.quorum_iff,
       `Chart.survived, `Chart.singleLoss, `Chart.initial, `Chart.preserve, `Chart.serialLosses,
       `Chart.duplicateLoss, `Chart.recoveryExample, `Chart.twoLosses, `Chart.colocation] do

@@ -7,6 +7,6 @@
 {{- if and .Values.initialize (not .Release.IsInstall) }}
 {{- fail "initialize=true is for fresh installs only. Set initialize=false for upgrades." }}
 {{- end }}
-{{- if ne (len (uniq (list .Values.clientURI .Values.probeURI .Values.operatorURI))) 3 }}
-{{- fail "Use distinct client, probe and operator URIs" }}
+{{- if eq .Values.clientURI .Values.operatorURI }}
+{{- fail "Use distinct client and operator URIs" }}
 {{- end }}

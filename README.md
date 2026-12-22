@@ -6,12 +6,12 @@ Run Whistle, Searchlight and Flashlight on one HTTPS origin. Matching clients sh
 
 ## Install the HA Helm chart
 
-[Chart 0.2.0](deploy/helm/carabiner/README.md) runs two Carabiner replicas and three persistent Hitch Stores. Prepare the mTLS Secrets and select the [application or Flint profile](deploy/helm/README.md) before installing on fresh storage.
+[Chart 0.3.0](deploy/helm/carabiner/README.md) runs two Carabiner replicas and three persistent Hitch Stores. Prepare the mTLS Secrets and select the [application or Flint profile](deploy/helm/README.md) before installing on fresh storage.
 
 ~~~sh
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm show values carabiner/carabiner --version 0.2.0
+helm show values carabiner/carabiner --version 0.3.0
 ~~~
 
 ## Try the release
@@ -79,7 +79,7 @@ curl -i http://127.0.0.1:8082/readyz  # worker
 * `/readyz` returns 204 when the role can accept work. Expect 503 during startup, drain, a failed check or timeout. Requests share one evaluation, with a two-second default deadline across products. Both success and failure are reused for less than one second. Local admission and the worker pool are checked on each request.
 * Serving checks each enabled product. Whistle uses storage readiness in `serve` and includes delivery when running workers. The host supervises Searchlight maintenance and Flashlight projection through the shared pool. Monitor backlog and actual progress separately. Every probe response has an empty body and disables caching.
 
-When upgrading to v0.7.0, remove `CARABINER_TLS_PROBE_CA_FILE` and `CARABINER_TLS_PROBE_CLIENT_URIS` from the new replicas. Startup rejects these obsolete settings. Switch monitoring from the mTLS origin to the private HTTP listener per replica. Retire the old probe credentials after the last old replica drains. RPCs and scrapes stay on TLS 1.3 with mandatory client certificates. Scrape `/whistle/metrics`, `/searchlight/metrics` and `/flashlight/metrics` with the respective product grants.
+When upgrading to v0.7.0, remove `CARABINER_TLS_PROBE_CA_FILE` and `CARABINER_TLS_PROBE_CLIENT_URIS` from the new replicas. Startup rejects these obsolete settings. Switch monitoring from the mTLS origin to the private HTTP listener per replica. Keep valid probe credentials until the last old replica drains and the rollback window closes. If they have been removed, restore them before rolling back. See the [chart migration procedure](deploy/helm/carabiner/README.md#private-probes-and-migration). RPCs and scrapes stay on TLS 1.3 with mandatory client certificates. Scrape `/whistle/metrics`, `/searchlight/metrics` and `/flashlight/metrics` with the respective product grants.
 
 For scheduled maintenance, keep a replacement Worker available and use Hitch v0.24.0 with the matching Whistle policy. No discovery service is embedded. A separate `serve` replica can keep serving requests throughout a Worker rollout.
 

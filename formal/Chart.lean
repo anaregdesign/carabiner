@@ -136,3 +136,33 @@ theorem colocation :
     (lose p 0).stores.length < quorum ∧ (lose p 0).replicas.length = 0 := by decide
 
 end Chart
+
+namespace Chart
+
+-- CAR-HA-02. Only the readiness probe can consult the workload gate.
+-- The chart trace is compared to both Pod templates in the packaged chart.
+inductive Probe where
+  | startup | liveness | readiness
+  deriving DecidableEq
+
+def probePath : Probe → String
+  | .startup | .liveness => "/livez"
+  | .readiness => "/readyz"
+
+def healthy (probe : Probe) (live accepting : Bool) : Bool :=
+  live && (probePath probe == "/livez" || accepting)
+
+theorem readinessOnly (probe : Probe) :
+    probePath probe = "/readyz" ↔ probe = .readiness := by
+  cases probe <;> decide
+
+theorem restartIndependent (probe : Probe) (live accepting : Bool)
+    (restart : probe ≠ .readiness) :
+    healthy probe live accepting = live := by
+  cases probe <;> simp_all [healthy, probePath]
+
+theorem readinessRequired (live accepting : Bool) :
+    healthy .readiness live accepting = true ↔ live = true ∧ accepting = true := by
+  cases live <;> cases accepting <;> decide
+
+end Chart

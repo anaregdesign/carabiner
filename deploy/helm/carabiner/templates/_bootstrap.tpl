@@ -23,7 +23,7 @@
 {{- define "carabiner.bootstrapSpec" -}}
 initContainers:
   - name: wait-for-initialization
-    image: {{ .Values.probe.image | quote }}
+    image: {{ .Values.bootstrap.image | quote }}
     {{- include "carabiner.containerSecurity" . | nindent 4 }}
     resources:
       requests: {cpu: 50m, memory: 64Mi}
