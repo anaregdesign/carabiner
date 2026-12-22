@@ -1,4 +1,4 @@
-# Verification record for v0.5.0
+# Verification record for v0.6.0
 
 [Issue 11](https://github.com/anaregdesign/carabiner/issues/11) covers [multi-product hosting](scale.md). [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) adds the shared Whistle receiver. [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) extends [Issue 3](https://github.com/anaregdesign/carabiner/issues/3) with planned shutdown and handoff. Each CI run checks the commit that it builds with the [contract](contract.md), Lean 4.36.0 and Go 1.26.11. The dependency versions and hashes are in go.mod and go.sum. Integration uses the matching clients, the executable from the image and three isolated Hitch Stores. The standalone commands use the same versions.
 
@@ -15,6 +15,15 @@ CARABINER_MEASURE=1 bash scripts/scale-host.sh
 ~~~
 
 Set `CARABINER_BINARY` to test an existing Linux executable for the Docker host architecture. The fixture needs a local Docker socket, Bash, OpenSSL, Node and npm. Use `CHECK_SUBNET` to select an unused private subnet. The fixture tests actual TLS and delivery. The race detector covers the local Go tests. The Node SDK source revisions are pinned in [node.sh](../integration/node.sh).
+
+## Hosted product checks for v0.6.0
+
+[Flint #82](https://github.com/anaregdesign/flint/issues/82) uses two optional product contracts. [TestCombined/shared](../integration/command_test.go) exercises both through public SDKs on the shared origin.
+
+* For [Flashlight #151](https://github.com/anaregdesign/flashlight/issues/151), the test initializes a collection with TTL and waits for removal of an expired document. It reads back a future deadline and a document without a deadline.
+* For [Whistle #58](https://github.com/anaregdesign/whistle/issues/58), an isolated HTTP subscriber continues one publication 33 times with a two-attempt failure budget. The test checks the 68 history entries and confirms that the settled offset advances on the final ACK.
+
+These integration tests cover the product implementations linked into this binary. The host model and interfaces stay unchanged. Flint command execution, deployment to Cloud Run and migration of existing data are outside these checks.
 
 ## Claims and boundaries
 

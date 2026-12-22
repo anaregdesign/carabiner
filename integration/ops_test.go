@@ -462,6 +462,8 @@ func TestCombined(t *testing.T) {
 			messaging(t, h.url["whistle"], v.name)
 			inventory(t, h)
 			if h.shared {
+				checkDocumentTTL(t, h)
+				checkPushContinue(t, h)
 				node(t, h.url["whistle"], "write")
 				offset++
 				maintenance(t, offset, owner)

@@ -24,10 +24,33 @@ var products = []string{"whistle", "searchlight", "flashlight"}
 
 const indexes = `[{"name":"articles","namespace":"flint","maintenance_events":true,"partitions":1,"fields":["body"],"readers":["spiffe://searchlight.test/reader"],"writers":["spiffe://searchlight.test/app"]}]`
 
+const pullTopic = `{
+  "name":"jobs","publish_client_uri":"spiffe://whistle.test/app",
+  "subscriptions":[{
+    "name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull",
+    "history_client_uri":"spiffe://whistle.test/reader",
+    "operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops","read_payload":true,"discard":true}]
+  }]
+}`
+
+const batchTopic = `{
+  "name":"batch","publish_client_uri":"spiffe://whistle.test/app",
+  "subscriptions":[{
+    "name":"dispatch","redrive_topic":"retry-dispatch","max_continuations":65535,
+    "retry":{"max_attempts":2},"push":{"endpoint":"http://127.0.0.1:18733/dispatch"},
+    "operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops"}]
+  }]
+}`
+
+const whistleNamespaces = `[
+  {"name":"flint","topics":[` + pullTopic + `,` + batchTopic + `]},
+  {"name":"shop","topics":[` + pullTopic + `]}
+]`
+
 func settings() map[string]string {
 	m := map[string]string{
 		"WHISTLE_HITCH_POLICY_FILE": "/test/policy.json",
-		"WHISTLE_NAMESPACES":        `[{"name":"flint","topics":[{"name":"jobs","publish_client_uri":"spiffe://whistle.test/app","subscriptions":[{"name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull","history_client_uri":"spiffe://whistle.test/reader","operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops","read_payload":true,"discard":true}]}]}]},{"name":"shop","topics":[{"name":"jobs","publish_client_uri":"spiffe://whistle.test/app","subscriptions":[{"name":"pull","redrive_topic":"retry-pull","pull_client_uri":"spiffe://whistle.test/pull","history_client_uri":"spiffe://whistle.test/reader","operators":[{"name":"admin","client_uri":"spiffe://whistle.test/ops","read_payload":true,"discard":true}]}]}]}]`,
+		"WHISTLE_NAMESPACES":        whistleNamespaces,
 		"SEARCHLIGHT_INDEXES":       indexes, "SEARCHLIGHT_CURSOR_KEY_FILE": "/test/cursor",
 		"FLASHLIGHT_NAMESPACES":               `["flint"]`,
 		"FLASHLIGHT_HTTP_MAX_IN_FLIGHT":       "1",
@@ -115,7 +138,7 @@ func prepare(t *testing.T) {
 	check(t, err)
 	di := []doc.IndexDefinition{{Collection: "tickets", Name: "by_status", Fields: []doc.IndexField{{Path: []string{"status"}, Type: doc.StringField}}, Async: true, Count: true}}
 	feed := &doc.ChangeFeed{Topic: "changes", Partitions: 1, Collections: []string{"tickets"}}
-	check(t, fs.Initialize(ctx, space, di, feed))
+	check(t, fs.Initialize(ctx, space, di, feed, "transient"))
 }
 
 // Set all three roles on one pool. The projection partition is statically

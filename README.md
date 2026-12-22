@@ -25,9 +25,9 @@ For a deployment with preprovisioned storage and keys, see the [RPC settings](de
 
 ~~~sh
 docker run --rm --network backend -p 8443:8443 --env-file deploy/serve.env \
-  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.5.0
+  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.6.0
 docker run --rm --network backend --env-file deploy/worker.env \
-  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.5.0
+  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.6.0
 ~~~
 
 Provision each index with the Searchlight initialization command before starting replicas. In this example, first configure a one-partition Hitch Topic named `searchlight-maintenance` in `searchlight.flint` for both indexes with publisher and `searchlight-maintain` Group grants. Apply [the product's maintenance policy](https://github.com/anaregdesign/searchlight/blob/server/v0.9.0/docs/maintenance.md) and match its registration on every writer and worker. The cursor key is a shared 32-byte file across serving replicas.
@@ -50,13 +50,13 @@ The host creates one [Camp worker pool](https://github.com/anaregdesign/camp/tre
 
 For [combined hosting](docs/scale.md), reserve one Receiver each for Whistle delivery, notification-enabled Searchlight maintenance and managed Flashlight projection. The default fits the first two plus static Flashlight projection. Set `CARABINER_POOL_RECEIVERS=3` to run all three managed workloads. Serving alone creates no pool. Waiting Receivers consume their own slots and declared bytes. The sum of those bytes and the largest ordinary task must fit `CARABINER_POOL_BYTES` before admission. Increasing Namespace count changes membership, registration and memory needs while the number of Receivers stays fixed.
 
-Whistle reserves 8 MiB, including a 4 MiB body window for at most eight outstanding events. The Hitch SDK groups assigned [SubscribeMany](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/design/subscribe-many.md) members by destination. Frame credits can circulate among more than eight Stores. The independent physical stream, metadata and registration limits still apply. See the [Whistle receiver contract](https://github.com/anaregdesign/whistle/blob/server/v0.14.0/docs/receiver.md) and [verification](docs/verification.md).
+Whistle reserves 8 MiB, including a 4 MiB body window for at most eight outstanding events. The Hitch SDK groups assigned [SubscribeMany](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/design/subscribe-many.md) members by destination. Frame credits can circulate among more than eight Stores. The independent physical stream, metadata and registration limits still apply. See the [Whistle receiver contract](https://github.com/anaregdesign/whistle/blob/server/v0.15.0/docs/receiver.md) and [verification](docs/verification.md).
 
 When using worker mode omit all listener and probe TLS settings. Do not set standalone product listener addresses or serving certificates. Product parsers validate their own remaining settings.
 
-* [Whistle](https://github.com/anaregdesign/whistle/blob/server/v0.14.0/docs/configuration.md) requires Hitch Direct, either `WHISTLE_NAMESPACES` or `WHISTLE_NAMESPACES_FILE` with explicit names, the complete messaging policy, caller trust roots and Topics. Use URI grants for publication. Push destinations keep their own credentials. Whistle owns subscription leases, due times, retries and recovery. One manifest can remain after failed startup.
+* [Whistle](https://github.com/anaregdesign/whistle/blob/server/v0.15.0/docs/configuration.md) requires Hitch Direct, either `WHISTLE_NAMESPACES` or `WHISTLE_NAMESPACES_FILE` with explicit names, the complete messaging policy, caller trust roots and Topics. Use URI grants for publication. Push destinations keep their own credentials. Whistle owns subscription leases, due times, retries and recovery. One manifest can remain after failed startup. Set `max_continuations` on a Push subscription during fresh Keyspace initialization to allow durable checkpoints.
 * [Searchlight](https://github.com/anaregdesign/searchlight/blob/server/v0.9.0/docs/configuration.md) accepts multiple entries in `SEARCHLIGHT_INDEXES` with an explicit `namespace` and local `name`. Enable `maintenance_events` per index after provisioning Hitch PubSub. Maintenance reconciles on startup, after missed notifications and for time-dependent cleanup.
-* [Flashlight](https://github.com/anaregdesign/flashlight/blob/server/v0.20.0/docs/configuration.md) serves `FLASHLIGHT_NAMESPACES`, a JSON array of initialized names. Use a unique `FLASHLIGHT_PROJECTION_CONSUMER` for each projection replica and either a static partition or a managed principal. Prefix every projection setting with `WORKER_` when combined with serving, including its Hitch settings. In worker mode use the product's normal names.
+* [Flashlight](https://github.com/anaregdesign/flashlight/blob/server/v0.21.0/docs/configuration.md) serves `FLASHLIGHT_NAMESPACES`, a JSON array of initialized names. Use a unique `FLASHLIGHT_PROJECTION_CONSUMER` for each projection replica and either a static partition or a managed principal. Prefix every projection setting with `WORKER_` when combined with serving, including its Hitch settings. In worker mode use the product's normal names. To enable Document TTL on fresh storage, set `FLASHLIGHT_TTL_COLLECTIONS` on `flashlight-init`. The serving runtime reads the manifest and reclaims expired documents.
 
 ## Namespaces and storage
 
