@@ -52,13 +52,11 @@ leaf test/operator clientAuth URI:hitch://operator/ops
 leaf test/coordinator clientAuth URI:hitch://coordinator/client
 ca endpoint
 leaf test/server serverAuth IP:127.0.0.1,DNS:localhost
-ca probe
-leaf test/probe clientAuth URI:spiffe://test/probe
 ca whistle
 leaf test/whistle clientAuth URI:spiffe://whistle.test/app
 leaf test/pull clientAuth URI:spiffe://whistle.test/pull
 docker network create ${CARABINER_TEST_SUBNET:+--subnet "$CARABINER_TEST_SUBNET"} "$name" >/dev/null
-store=ghcr.io/anaregdesign/hitch-store@sha256:0d3f2a8920b3e4d1c63bfec1a3bd72142f0368c76413bdcb5024010b125d0328
+store=ghcr.io/anaregdesign/hitch-store@sha256:0af45d2edc42ff36050e1817cfb1a91df72153be376328857b5c8579f3d0fe27
 seeds=1=https://store-1:8443,2=https://store-2:8443,3=https://store-3:8443
 incarnation=$(openssl rand -hex 16)
 positions=(whistle.t{0..8}/jobs/0)

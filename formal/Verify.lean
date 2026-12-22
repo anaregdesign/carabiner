@@ -10,7 +10,9 @@ run_cmd do
   let env ← getEnv
   let mods := #[`Host, `Chart]
   let allowed := #[`propext, `Classical.choice, `Quot.sound]
-  for required in #[`Host.irreversible, `Host.noLateProbe, `Host.exact, `Host.unique, `Host.bounded,
+  for required in #[`Host.noOverlap, `Host.reuse_iff, `Host.freshCheck,
+      `Host.hostReady_iff, `Host.poolLost, `Host.recovered, `Host.cachedDrain,
+      `Host.irreversible, `Host.noLateProbe, `Host.exact, `Host.unique, `Host.bounded,
       `Host.denial, `Host.afterDrain, `Host.success, `Host.encode_exact, `Host.no_collision, `Host.exact_bytes,
       `Host.conflict, `Host.share, `Host.duplicate, `Host.staleActivation, `Host.separate, `Host.noOvercommit,
       `Host.workerExit, `Host.late, `Host.noMutation, `Host.positive, `Host.handoff_iff, `Host.afterFault, `Host.joinsCommute, `Host.normalHandoff, `Host.lossVisible, `Host.receiverFixed, `Host.serveNoConsumer, `Host.receiverHeadroom,
@@ -68,3 +70,10 @@ example (p : Chart.Placement) (n : Nat) (i u : Bool) (events : List Chart.Event)
     (a : Chart.accepted n i u = true) (h : Chart.spread p n) (ok : Chart.serial n p events) :
     2 ≤ (events.foldl Chart.step p).stores.length ∧ 1 ≤ (events.foldl Chart.step p).replicas.length :=
   Chart.serialLosses p n i u events a h ok
+
+
+example (p : Host.Phase) (checks : List Bool) (hasPool active timely : Bool) :
+    Host.hostReady p checks hasPool active timely = true ↔
+      p = .running ∧ (∀ result ∈ checks, result = true) ∧
+      (hasPool = true → active = true) ∧ timely = true :=
+  Host.hostReady_iff p checks hasPool active timely

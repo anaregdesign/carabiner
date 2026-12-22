@@ -165,7 +165,7 @@ func independent(t *testing.T) {
 	m := settings()
 	mixed(m, "worker")
 	m["CARABINER_WORKERS"] = "flashlight,searchlight"
-	launch(t, m)
+	startWorker(t, m, 19030)
 }
 
 type target struct {
@@ -194,6 +194,8 @@ func standalone(t *testing.T) target {
 		prefix := strings.ToUpper(p) + "_"
 		m := settings()
 		m[prefix+"LISTEN_ADDR"] = addr
+		healthAddr := fmt.Sprintf("127.0.0.1:%d", 19010+i)
+		m[prefix+"HEALTH_ADDR"] = healthAddr
 		m[prefix+"TLS_CERT_FILE"] = "/test/server/cert.pem"
 		m[prefix+"TLS_KEY_FILE"] = "/test/server/key.pem"
 		for k, v := range m {
@@ -216,26 +218,7 @@ func standalone(t *testing.T) target {
 				t.Error(p, "stop timeout")
 			}
 		})
-		c := client(t, p)
-		for end := time.Now().Add(25 * time.Second); ; {
-			select {
-			case e := <-done:
-				done <- e
-				t.Fatalf("%s exited: %v", p, e)
-			default:
-			}
-			res, e := c.Get(servers.url[p] + "/readyz")
-			if e == nil {
-				res.Body.Close()
-				if res.StatusCode == 204 {
-					break
-				}
-			}
-			if time.Now().After(end) {
-				t.Fatalf("%s not ready: %v %v", p, e, res)
-			}
-			time.Sleep(150 * time.Millisecond)
-		}
+		awaitHealth(t, healthAddr, done)
 	}
 	return servers
 }

@@ -106,8 +106,10 @@ func checkHandoff(t *testing.T, current, peer target) {
 			delete(m, "CARABINER_PRODUCTS")
 			mixed(m, "worker")
 		}
-		stop, _ := launch(t, m)
-		return stop
+		if combined {
+			return startWorker(t, m, 19031)
+		}
+		return startWorker(t, m, 19032)
 	}
 	awaitOwner := func(old string, epoch uint64) (string, uint64) {
 		t.Helper()

@@ -30,7 +30,8 @@ Equality is late. Synchronous certificate and configuration reads count
 against this deadline. A blocking external operation must respect
 cancellation for a bound on elapsed wall time. Admission always checks
 the clock, including after a successful late return. A startup failure
-has no serving endpoint. Record phase durations and product names without
+has no RPC endpoint. The optional private health listener reports
+503 on readiness until admission starts. Record phase durations and product names without
 credentials. Scale the timeout with measured initialization work.
 
 A running replica serves authorized healthy products during routable
@@ -41,8 +42,8 @@ failed process. The host does not replay writes. The supervisor stops
 admission on signal, drains RPCs and joins active workers, attempts
 conditional handoff and then closes resources. All shutdown phases
 share one deadline. In the Lean model `rpcDone` requires sealed admission,
-a stopped listener and the return of every admitted handler, including
-probes and canceled HTTP/2 streams. Client disconnect alone cannot
+stopped listeners, a joined readiness check and the return of admitted
+handlers including canceled HTTP/2 streams. Client disconnect alone cannot
 establish this condition. Listener shutdown errors count as a failure
 even after the stop signal. Join and clean up within the same deadline,
 skip handoff and report unconfirmed release. A timeout, missing confirmation or failed join

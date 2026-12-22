@@ -357,3 +357,62 @@ theorem noReset (spent phase limit extra : Nat) (c f : Bool)
   simp [startup, h]
 
 end Host
+
+namespace Host
+
+-- HP-02. Each entry represents a configured runtime's bounded check.
+-- Pool state is observed locally on every response, even on a cache hit.
+def hostReady (p : Phase) (checks : List Bool) (hasPool active timely : Bool) : Bool :=
+  ready p (checks.all id) (!hasPool || active) timely
+
+theorem hostReady_iff (p : Phase) (checks : List Bool) (hasPool active timely : Bool) :
+    hostReady p checks hasPool active timely = true ↔
+      p = .running ∧ (∀ result ∈ checks, result = true) ∧
+      (hasPool = true → active = true) ∧ timely = true := by
+  cases hasPool <;> simp [hostReady, ready, List.all_eq_true, and_assoc]
+
+theorem cachedDrain (p : Phase) (checks : List Bool) (pool active timely : Bool)
+    (stopping : stopped p) :
+    hostReady p checks pool active timely = false :=
+  noLateProbe p _ _ _ stopping
+
+theorem poolLost (p : Phase) (checks : List Bool) (timely : Bool) :
+    hostReady p checks true false timely = false := by
+  simp [hostReady, ready]
+
+theorem recovered :
+    hostReady .opening [] false false true = false ∧
+    hostReady .running [true, false] true true true = false ∧
+    hostReady .running [true, true] true true true = true ∧
+    hostReady .running [true] false false true = true := by decide
+
+end Host
+
+namespace Host
+
+-- HP-03. Elapsed time starts when the previous check returned. A timed
+-- out check that has yet to return still occupies the in-flight slot.
+inductive ProbeAction where
+  | reject | waitForCheck | reuse | start
+  deriving DecidableEq
+
+def acquire (draining busy : Bool) (ageNanos : Option Nat) : ProbeAction :=
+  if draining then .reject
+  else if busy then .waitForCheck
+  else if ageNanos.any (· < 1000000000) then .reuse
+  else .start
+
+theorem noOverlap (draining : Bool) (age : Option Nat) :
+    acquire draining true age ≠ .start := by
+  cases draining <;> simp [acquire]
+
+theorem reuse_iff (age : Nat) :
+    acquire false false (some age) = .reuse ↔ age < 1000000000 := by
+  simp [acquire, Option.any]
+
+theorem freshCheck :
+    acquire false false none = .start ∧
+    acquire false false (some 1000000000) = .start ∧
+    acquire true false (some 0) = .reject := by decide
+
+end Host

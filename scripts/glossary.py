@@ -39,7 +39,7 @@ def audit(source):
         references = set(uses.split(", "))
         if not references <= found or references & chart != found & chart:
             raise ValueError(f"Check references for {term} in {uses}")
-    if ids != {f"G{n:02d}" for n in range(1, 77) if n not in (1, 24, 25, 31, 44)}:
+    if ids != {f"G{n:02d}" for n in range(1, 80) if n not in (1, 24, 25, 31, 44)}:
         raise ValueError("Missing definition")
     vocabulary = set()
     for line in review.read_text().splitlines():

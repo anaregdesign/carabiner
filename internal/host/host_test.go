@@ -206,11 +206,6 @@ func TestInput(t *testing.T) {
 			t.Error("URI", id)
 		}
 	}
-	for _, ids := range []string{"null", "[]", `["spiffe://a/id","spiffe://a/id"]`} {
-		if _, err := identities(ids); err == nil {
-			t.Fatal(ids)
-		}
-	}
 	for _, raw := range []string{"shop,shop", "a,b_1", "b.A", ",", ""} {
 		if _, err := names(raw, nil); err == nil {
 			t.Fatal(raw)
@@ -222,11 +217,11 @@ func TestInput(t *testing.T) {
 			t.Fatal(addr)
 		}
 	}
-	for k, v := range map[string]string{"CARABINER_PRODUCTS": "flashlight,flashlight", "CARABINER_WORKERS": "", "CARABINER_LISTEN_ADDR": "", "CARABINER_MODE": "other", "CARABINER_STARTUP_TIMEOUT": "0s", "CARABINER_POOL_RECEIVERS": "-1", "CARABINER_POOL_STREAMS": "0", "CARABINER_POOL_BYTES": "-1", "CARABINER_SHUTDOWN_TIMEOUT": "0s", "CARABINER_PROBE_TIMEOUT": "-1s", "CARABINER_POOL_WORKERS": "bogus", "FLASHLIGHT_LISTEN_ADDR": ""} {
-		m := map[string]string{"CARABINER_PRODUCTS": "flashlight", "CARABINER_MODE": "worker", "CARABINER_WORKERS": "flashlight", "FLASHLIGHT_NAMESPACES": `["flint"]`, "FLASHLIGHT_HITCH_SEEDS": "1=https://h:8443,2=https://b:8443,3=https://d:8443", "FLASHLIGHT_HITCH_MODE": "direct", "FLASHLIGHT_HITCH_CERT_FILE": "cert", "FLASHLIGHT_HITCH_KEY_FILE": "key", "FLASHLIGHT_HITCH_CA_FILE": "ca", "FLASHLIGHT_PROJECTION_CONSUMER": "c", "FLASHLIGHT_PROJECTION_PARTITION": "0"}
+	for k, v := range map[string]string{"CARABINER_TLS_PROBE_CA_FILE": "ca", "CARABINER_TLS_PROBE_CLIENT_URIS": "[]", "CARABINER_HEALTH_ADDR": ":0", "FLASHLIGHT_HEALTH_ADDR": ":8081", "CARABINER_PRODUCTS": "flashlight,flashlight", "CARABINER_WORKERS": "", "CARABINER_LISTEN_ADDR": "", "CARABINER_MODE": "other", "CARABINER_STARTUP_TIMEOUT": "0s", "CARABINER_POOL_RECEIVERS": "-1", "CARABINER_POOL_STREAMS": "0", "CARABINER_POOL_BYTES": "-1", "CARABINER_SHUTDOWN_TIMEOUT": "0s", "CARABINER_PROBE_TIMEOUT": "-1s", "CARABINER_POOL_WORKERS": "bogus", "FLASHLIGHT_LISTEN_ADDR": ""} {
+		m := map[string]string{"CARABINER_HEALTH_ADDR": ":8081", "CARABINER_PRODUCTS": "flashlight", "CARABINER_MODE": "worker", "CARABINER_WORKERS": "flashlight", "FLASHLIGHT_NAMESPACES": `["flint"]`, "FLASHLIGHT_HITCH_SEEDS": "1=https://h:8443,2=https://b:8443,3=https://d:8443", "FLASHLIGHT_HITCH_MODE": "direct", "FLASHLIGHT_HITCH_CERT_FILE": "cert", "FLASHLIGHT_HITCH_KEY_FILE": "key", "FLASHLIGHT_HITCH_CA_FILE": "ca", "FLASHLIGHT_PROJECTION_CONSUMER": "c", "FLASHLIGHT_PROJECTION_PARTITION": "0"}
 		env := func(key string) (string, bool) { v, ok := m[key]; return v, ok }
 		c, e := load(env)
-		if e != nil || len(c.plans) != 1 || c.tls != nil || c.startup != 60*time.Second || c.limits.Receivers != 2 || c.timeout != 2*time.Second || c.grace != 10*time.Second {
+		if e != nil || len(c.plans) != 1 || c.tls != nil || c.healthAddr != ":8081" || c.startup != 60*time.Second || c.limits.Receivers != 2 || c.timeout != 2*time.Second || c.grace != 10*time.Second {
 			t.Fatal("valid worker", e)
 		}
 		m[k] = v

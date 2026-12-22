@@ -96,7 +96,6 @@ func qualify(t *testing.T, namespace string, partitions uint32, id, grace string
 		"CARABINER_POOL_WORKERS": "1", "CARABINER_POOL_STREAMS": "1", "CARABINER_POOL_RECEIVERS": "1",
 		"CARABINER_SHUTDOWN_TIMEOUT": grace, "CARABINER_LISTEN_ADDR": "127.0.0.1:17001",
 		"CARABINER_TLS_CERT_FILE": "/test/server/cert.pem", "CARABINER_TLS_KEY_FILE": "/test/server/key.pem",
-		"CARABINER_TLS_PROBE_CA_FILE": "/test/probe/ca.pem", "CARABINER_TLS_PROBE_CLIENT_URIS": `["spiffe://test/probe"]`,
 		"WHISTLE_HITCH_MODE": "direct", "WHISTLE_HITCH_SEEDS": "1=https://store-1:8443,2=https://store-2:8443,3=https://store-3:8443",
 		"WHISTLE_TLS_CLIENT_CA_FILE": "/test/whistle/ca.pem", "WHISTLE_HITCH_CERT_FILE": "/test/coordinator/cert.pem",
 		"WHISTLE_HITCH_KEY_FILE": "/test/coordinator/key.pem", "WHISTLE_HITCH_CA_FILE": "/test/coordinator/ca.pem",

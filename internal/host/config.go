@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -48,8 +47,7 @@ type plan struct {
 type config struct {
 	addr                    string
 	tls                     *tls.Config
-	probeCA                 *x509.CertPool
-	probes                  map[string]bool
+	healthAddr              string
 	limits                  workerpool.Limits
 	grace, timeout, startup time.Duration
 	plans                   []plan
@@ -72,20 +70,6 @@ func identity(v string) bool {
 	u, e := url.Parse(v)
 	return e == nil && u.IsAbs() && u.Hostname() != "" && u.User == nil && u.String() == v && !strings.ContainsAny(v, "*?#") && !strings.Contains(u.Path, "*")
 }
-func identities(raw string) (map[string]bool, error) {
-	var list []string
-	if json.Unmarshal([]byte(raw), &list) != nil || len(list) == 0 {
-		return nil, errors.New("missing URI list")
-	}
-	ids := map[string]bool{}
-	for _, v := range list {
-		if !identity(v) || ids[v] {
-			return nil, errors.New("invalid or duplicate URI")
-		}
-		ids[v] = true
-	}
-	return ids, nil
-}
 func addCA(pool *x509.CertPool, path string) error {
 	pem, e := os.ReadFile(path)
 	if e != nil || !pool.AppendCertsFromPEM(pem) {
@@ -93,26 +77,21 @@ func addCA(pool *x509.CertPool, path string) error {
 	}
 	return nil
 }
+func validAddress(addr string) bool {
+	_, port, err := net.SplitHostPort(addr)
+	n, e := strconv.ParseUint(port, 10, 16)
+	return err == nil && e == nil && n != 0 && strconv.FormatUint(n, 10) == port
+}
 func (c *config) listener(get func(string, string) string) error {
 	c.addr = get("LISTEN_ADDR", ":8443")
-	_, port, err := net.SplitHostPort(c.addr)
-	n, e := strconv.ParseUint(port, 10, 16)
-	if err != nil || e != nil || n == 0 || strconv.FormatUint(n, 10) != port {
+	if !validAddress(c.addr) {
 		return errors.New("invalid CARABINER_LISTEN_ADDR")
 	}
 	cert, e := tls.LoadX509KeyPair(get("TLS_CERT_FILE", ""), get("TLS_KEY_FILE", ""))
 	if e != nil {
 		return errors.New("invalid Carabiner server certificate or key")
 	}
-	c.probes, e = identities(get("TLS_PROBE_CLIENT_URIS", ""))
-	if e != nil {
-		return fmt.Errorf("probe policy: %w", e)
-	}
-	c.probeCA = x509.NewCertPool()
-	if e = addCA(c.probeCA, get("TLS_PROBE_CA_FILE", "")); e != nil {
-		return e
-	}
-	c.tls = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: c.probeCA.Clone()}
+	c.tls = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: x509.NewCertPool()}
 	return nil
 }
 func load(env lookup) (config, error) {
@@ -122,6 +101,17 @@ func load(env lookup) (config, error) {
 			return v
 		}
 		return d
+	}
+	for _, key := range []string{"CARABINER_TLS_PROBE_CA_FILE", "CARABINER_TLS_PROBE_CLIENT_URIS"} {
+		if _, set := env(key); set {
+			return c, fmt.Errorf("remove %s and configure CARABINER_HEALTH_ADDR", key)
+		}
+	}
+	if addr, set := env("CARABINER_HEALTH_ADDR"); set {
+		if !validAddress(addr) {
+			return c, errors.New("invalid CARABINER_HEALTH_ADDR")
+		}
+		c.healthAddr = addr
 	}
 	selected, e := names(get("PRODUCTS", strings.Join(products, ",")), products)
 	if e != nil {
@@ -182,13 +172,16 @@ func load(env lookup) (config, error) {
 		c.limits.Bytes = size
 	}
 	if mode != "worker" {
+		if c.healthAddr != "" && c.healthAddr == get("LISTEN_ADDR", ":8443") {
+			return c, errors.New("CARABINER_HEALTH_ADDR conflicts with CARABINER_LISTEN_ADDR")
+		}
 		if e = c.listener(get); e != nil {
 			return c, e
 		}
 	} else {
-		for _, key := range []string{"LISTEN_ADDR", "TLS_CERT_FILE", "TLS_KEY_FILE", "TLS_PROBE_CLIENT_URIS", "TLS_PROBE_CA_FILE"} {
+		for _, key := range []string{"LISTEN_ADDR", "TLS_CERT_FILE", "TLS_KEY_FILE"} {
 			if _, ok := env("CARABINER_" + key); ok {
-				return c, errors.New("worker cannot bind a listener")
+				return c, errors.New("worker cannot bind an RPC listener")
 			}
 		}
 	}
@@ -198,7 +191,7 @@ func load(env lookup) (config, error) {
 		if !serve && !work {
 			continue
 		}
-		for _, key := range []string{"LISTEN_ADDR", "METRICS_LISTEN_ADDR", "TLS_CERT_FILE", "TLS_KEY_FILE"} {
+		for _, key := range []string{"LISTEN_ADDR", "HEALTH_ADDR", "METRICS_LISTEN_ADDR", "TLS_CERT_FILE", "TLS_KEY_FILE"} {
 			k := strings.ToUpper(p) + "_" + key
 			_, set := env(k)
 			_, workerSet := env("WORKER_" + k)
@@ -349,9 +342,7 @@ func whistleInstance(r whistleRuntime, serve, work bool) instance {
 	if work {
 		in.register = r.RegisterWorkers
 		in.handoff = r.ReleaseAssignments
-		if serve {
-			in.check = r.Ready
-		}
+		in.check = r.Ready
 	}
 	return in
 }

@@ -1,4 +1,4 @@
-# Verification record for v0.6.0
+# Verification record for v0.7.0
 
 [Issue 11](https://github.com/anaregdesign/carabiner/issues/11) covers [multi-product hosting](scale.md). [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) adds the shared Whistle receiver. [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) extends [Issue 3](https://github.com/anaregdesign/carabiner/issues/3) with planned shutdown and handoff. Each CI run checks the commit that it builds with the [contract](contract.md), Lean 4.36.0 and Go 1.26.11. The dependency versions and hashes are in go.mod and go.sum. Integration uses the matching clients, the executable from the image and three isolated Hitch Stores. The standalone commands use the same versions.
 
@@ -15,6 +15,17 @@ CARABINER_MEASURE=1 bash scripts/scale-host.sh
 ~~~
 
 Set `CARABINER_BINARY` to test an existing Linux executable for the Docker host architecture. The fixture needs a local Docker socket, Bash, OpenSSL, Node and npm. Use `CHECK_SUBNET` to select an unused private subnet. The fixture tests actual TLS and delivery. The race detector covers the local Go tests. The Node SDK source revisions are pinned in [node.sh](../integration/node.sh).
+
+## Health checks for v0.7.0
+
+[Issue 19](https://github.com/anaregdesign/carabiner/issues/19) updates [CAR-07](contract.md#car-07) for all three roles.
+
+| Requirement | Model | Go comparison and limits |
+| --- | --- | --- |
+| HP-01 | The model supplies readiness decisions. HTTP and TLS are tested separately. | TestProbeBudgetAndRecovery checks exact paths, methods and response headers. TestCombined checks the separate HTTP listener, missing client certificate and authenticated product requests. |
+| HP-02 | `hostReady_iff`, `cachedDrain`, `poolLost` and `recovered` cover product and local gates. | Probes.lean supplies 48 Whistle cases across role, storage, delivery, pool availability and drain. TestProbeOracle compares the HTTP handler with a stub Whistle runtime and real Camp pool. TestProbeLifecycle covers startup and listener loss on loopback. |
+| HP-03 | `late` excludes success at or past the deadline. `noOverlap`, `reuse_iff` and `freshCheck` constrain check admission and reuse. | TestProbeBudgetAndRecovery uses a controlled clock, two checks and 32 callers to test coalescing, late completion, the one-second reuse boundary and recovery. Timing and scheduling are implementation tests. |
+| HP-04 | scripts/verify.sh audits both modules and compares generated cases. | The shared and standalone Docker fixtures exercise HTTP probes. Worker-only replicas supervise maintenance and projection through Camp. Progress and network isolation require separate operational checks. |
 
 ## Hosted product checks for v0.6.0
 
@@ -37,7 +48,7 @@ These integration tests cover the product implementations linked into this binar
 | CAR-04 | Starting from opening can reach running | TestRollback checks a failed second Open and duplicate mounts | Products release internal acquisitions on failure | Process death midway through storage bootstrap |
 | CAR-05 | denial and noMutation on an opaque update | deny, probe and scrape checks, post-denial reads | X.509 and product authorization | PKI issuance and live trust rotation |
 | CAR-06 | bounded and noOvercommit for one capacity counter | records with a pending Pull and saturated watch pool, Ack and Search | Product admission and stream deadlines | Fleet-wide capacity and throughput |
-| CAR-07 | noLateProbe, late, workerExit | TestDeadlineAndDrainDuringLastCheck, TestLeanTraces, GET and HEAD over mTLS | Product readiness APIs honor cancellation | External monitoring behavior |
+| CAR-07 | noLateProbe, late, workerExit | TestDeadlineAndDrainDuringLastCheck, TestLeanTraces, GET and HEAD over private HTTP | Product readiness APIs honor cancellation | External monitoring behavior |
 | CAR-08 | irreversible and afterDrain | TestSupervision, TestJoinedHandoff and TestListenerFailureDuringQuiesce cover cancellation, deadline, unexpected exit and a concurrent listener failure. TestCombined checks redelivery and switch-back | OS termination after a forced exit | Power loss and arbitrary network partitions |
 | CAR-09 | workerExit, staleActivation and success | TestSharedBudget, TestPoolOwnershipAndReadiness, supervision, actual maintenance notification offsets and async projection counts | Product ownership of settlement and assignment | Arbitrary crash sequences |
 | CAR-10 | separate, exact and unique | One principal, two Namespaces, four indexes, 16 query combinations and replacement of a serving replica | External discovery, stable configuration and shared storage | Production load balancers, Kubernetes scheduling and autoscaler capacity |
@@ -67,7 +78,7 @@ TestSharedBudget uses a synthetic registration per product with one and ten Name
 
 The kernel replays Host. The audit rejects missing named claims and nonstandard axioms. Trace.lean enumerates all 64 combinations of starting state, storage health, deadline validity, TLS verification, registration and failure during a check. TestLeanTraces compares readiness and actual HTTP dispatch with those expected outcomes. Declarations.lean checks accepted and rejected product declarations with and without prior owners, including collisions and length boundaries. TestDeclarations exercises the host validator against its output. The fixtures observe real operations independently. The [Namespace contract](namespace.md) adds positive and negative cases for CAR-01, CAR-03, CAR-09 and CAR-10. Camp verifies its scheduling model independently. Product tests cover their own resource budgets. A process budget does not establish fleet capacity or a bound on all open network connections. These comparisons cover the specified inputs and do not prove implementation equivalence for other inputs.
 
-The English normative text is docs/contract.md including its glossary and references to the ten numbered rules. The vocabulary classifies names and inflections, fixed identifiers and protocol literals, structural labels and ordinary prose. Prose supplies grammar and descriptions with no independent protocol meanings. The glossary identifies contract-specific meanings. The checker scans the full file and rejects vocabulary drift, missing usage references, duplicated terms and duplicated IDs. Negative tests inject a new word, a variant and duplicate definitions. Human review checks meanings and component boundaries. Setup examples, this evidence record and upstream product specifications have separate scopes.
+The English normative text is docs/contract.md including its glossary and references to the twelve host rules and four chart rules. The vocabulary classifies names and inflections, fixed identifiers and protocol literals, structural labels and ordinary prose. Prose supplies grammar and descriptions with no independent protocol meanings. The glossary identifies contract-specific meanings. The checker scans the full file and rejects vocabulary drift, missing usage references, duplicated terms and duplicated IDs. Negative tests inject a new word, a variant and duplicate definitions. Human review checks meanings and component boundaries. Setup examples, this evidence record and upstream product specifications have separate scopes.
 
 ## Helm chart
 
