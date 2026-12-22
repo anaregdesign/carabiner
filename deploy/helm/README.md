@@ -114,7 +114,7 @@ export CA_BUNDLE=/absolute/path/to/test-root.pem
 export PRIVATE_DNS=carabiner.example.internal
 ```
 
-[Certificate requests](https://docs.cloud.google.com/certificate-authority-service/docs/requesting-certificates) · [Issuance pricing](https://cloud.google.com/certificate-authority-service/pricing) · [Hitch certificate contract](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/configuration.md#L47-L49)
+[Certificate requests](https://docs.cloud.google.com/certificate-authority-service/docs/requesting-certificates) · [Issuance pricing](https://cloud.google.com/certificate-authority-service/pricing) · [Hitch certificate contract](https://github.com/anaregdesign/hitch/blob/v0.24.0/docs/configuration.md#L47-L49)
 
 ## Private access from Cloud Run
 

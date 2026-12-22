@@ -134,7 +134,7 @@ the same Carabiner image.
 * Store updates use OnDelete. Replace one Store at a time, after backup.
   Store readiness covers local recovery and admission. Confirm quorum,
   catalog and shard progress, replica catch-up and client reads before the
-  next disruption. See [Hitch operations](https://github.com/anaregdesign/hitch/blob/v0.23.1/docs/operations.md).
+  next disruption. See [Hitch operations](https://github.com/anaregdesign/hitch/blob/v0.24.0/docs/operations.md).
   PodDisruptionBudgets constrain voluntary evictions. They cannot prevent
   direct deletion or hardware failures.
 * For TLS rotation, overlap old and new trust roots before replacing leaves.
