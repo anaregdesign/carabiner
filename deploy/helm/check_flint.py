@@ -7,10 +7,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 from check import HERE, environment, named, render
 
-# anaregdesign/flint at 2eb7d27958add640921eda281d2e6ff7c5e293cf
-# docs/flashlight.md and deploy/kubernetes/README.md
+# anaregdesign/flint#82
 LANES = {
-    "reconcile": (1, 5, "1s", "8s"),
     "mail.auth": (4, 6, "1s", "15s"),
     "mail.notification": (2, 8, "2s", "60s"),
     "events": (2, 10, "5s", "5m"),
@@ -25,6 +23,7 @@ def check_profile(resources, namespace, fresh):
     pod = resources["Deployment"]["ha"]["spec"]["template"]["spec"]
     assert pod["serviceAccountName"] == "carabiner-flint-push"
     env = environment(named(pod["containers"])["carabiner"])
+    assert "FLASHLIGHT_TTL_COLLECTIONS" not in env
     assert json.loads(env["FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS"]) == [DOCUMENT]
     assert json.loads(env["FLASHLIGHT_NAMESPACES"]) == [namespace]
     assert env["FLASHLIGHT_TLS_CLIENT_CA_FILE"] == "/tls/server/flashlight-ca.pem"
@@ -35,6 +34,7 @@ def check_profile(resources, namespace, fresh):
         init = resources["Job"]["ha-init-flashlight"]["spec"]["template"]["spec"]
         settings = environment(named(init["containers"])["initialize"])
         assert settings["FLASHLIGHT_NAMESPACE"] == namespace
+        assert json.loads(settings["FLASHLIGHT_TTL_COLLECTIONS"]) == ["flint"]
         assert json.loads(settings["FLASHLIGHT_INDEXES"]) == [
             {"collection": "flint", "name": name, "fields": [{"path": [key], "type": "int64"}]}
             for name, key in [("by_expiry", "expiry_ms"), ("by_audit_expiry", "audit_order")]]
@@ -45,7 +45,7 @@ def check_profile(resources, namespace, fresh):
         assert environment(store)["HITCH_STORE_MESSAGING"] == policy
     topics = json.loads(policy)
     bindings = {t["id"]: t for t in topics}
-    assert len(bindings) == len(topics) == 10
+    assert len(bindings) == len(topics) == 8
     routes, = json.loads(env["WHISTLE_NAMESPACES"])
     assert routes["name"] == namespace
     sources = named(routes["topics"])
@@ -55,9 +55,9 @@ def check_profile(resources, namespace, fresh):
         source = sources[name]
         group = name + ".worker"
         assert source["publish_client_uri"] == PUBLISHER
-        assert source.get("tick_on_assignment", False) == (lane == "reconcile")
-        assert source.get("tick_interval") == ("30s" if lane == "reconcile" else None)
+        assert "tick_on_assignment" not in source and "tick_interval" not in source
         sub, = source["subscriptions"]
+        assert sub["max_continuations"] == 65535
         assert sub["name"] == group and sub["redrive_topic"] == name + ".redrive"
         assert sub["operators"] == [{"name": "operator", "client_uri": "spiffe://carabiner.local/operator"}]
         assert "pull_client_uri" not in sub and sub["max_in_flight"] == partitions
@@ -93,7 +93,7 @@ def main():
         ("flint.workerOrigin=" + ORIGIN + ".invalid", "workerOrigin"),
     ]:
         render(chart, *args, "--set-string", setting, rejection=error)
-    print("Flint profile: 3 renders and 9 rejections passed, 2 indexes and 5 Push routes checked")
+    print("Flint profile: 3 renders and 9 rejections passed, 2 indexes and 4 Push routes checked")
 
 
 if __name__ == "__main__":

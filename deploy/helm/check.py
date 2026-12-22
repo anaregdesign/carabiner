@@ -192,12 +192,14 @@ def check_api(resources, replicas, quorum, remaining):
     assert env["SEARCHLIGHT_CURSOR_KEY_FILE"] == "/tls/server/cursor"
     assert json.loads(env["FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS"]) == [APP]
     assert json.loads(env["FLASHLIGHT_NAMESPACES"]) == ["app"]
+    assert "FLASHLIGHT_TTL_COLLECTIONS" not in env
     index, = json.loads(env["SEARCHLIGHT_INDEXES"])
     assert index["name"] == "articles" and index["fields"] == ["body"]
     assert index["namespace"] == "app" and index["writers"] == [APP] and not index.get("readers")
     namespace, = json.loads(env["WHISTLE_NAMESPACES"])
     topic, = namespace["topics"]
     sub, = topic["subscriptions"]
+    assert "max_continuations" not in sub
     assert topic["name"] == "jobs" and sub["name"] == "pull" and sub["redrive_topic"] == "retry-pull"
     assert namespace["name"] == "app" and topic["publish_client_uri"] == sub["pull_client_uri"] == APP
     assert sub["operators"] == [{"name": "operator", "client_uri": "spiffe://carabiner.local/operator"}]
@@ -222,6 +224,7 @@ def check_jobs(initializers, jobs, env):
             assert settings["SEARCHLIGHT_INDEXES"] == env["SEARCHLIGHT_INDEXES"]
         else:
             assert settings["FLASHLIGHT_NAMESPACE"] == "app"
+            assert "FLASHLIGHT_TTL_COLLECTIONS" not in settings
 
 
 def main():

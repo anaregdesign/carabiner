@@ -52,6 +52,8 @@ spec:
             - name: FLASHLIGHT_NAMESPACE
               value: {{ $.Values.namespace | quote }}
             {{- if $.Values.flint.enabled }}
+            - name: FLASHLIGHT_TTL_COLLECTIONS
+              value: '["flint"]'
             - name: FLASHLIGHT_INDEXES
               value: >-
                 [{"collection":"flint","name":"by_expiry","fields":[{"path":["expiry_ms"],"type":"int64"}]},

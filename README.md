@@ -6,11 +6,12 @@ Run Whistle, Searchlight and Flashlight on one HTTPS origin. Matching clients sh
 
 ## Install the HA Helm chart
 
-[Chart 0.1.0](deploy/helm/carabiner/README.md) runs two Carabiner replicas and three persistent Hitch Stores. Prepare the mTLS Secrets and select the [application or Flint profile](deploy/helm/README.md) before installing on fresh storage.
+[Chart 0.2.0](deploy/helm/carabiner/README.md) runs two Carabiner replicas and three persistent Hitch Stores. Prepare the mTLS Secrets and select the [application or Flint profile](deploy/helm/README.md) before installing on fresh storage.
 
 ~~~sh
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
-helm show values carabiner/carabiner --version 0.1.0
+helm repo update carabiner
+helm show values carabiner/carabiner --version 0.2.0
 ~~~
 
 ## Try the release

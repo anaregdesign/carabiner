@@ -23,14 +23,14 @@ covers a disposable test, Google CA Service and the separate Flint profile.
 ```sh
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm show values carabiner/carabiner --version 0.1.0
+helm show values carabiner/carabiner --version 0.2.0
 # Empty storage only. The example assumes the release name car and namespace backend.
-helm install car carabiner/carabiner --version 0.1.0 -n backend \
+helm install car carabiner/carabiner --version 0.2.0 -n backend \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
 kubectl -n backend get jobs,pods,pdb,pvc
 kubectl -n backend rollout status deployment/car
 # Retire the one-time initialization Jobs and their read permissions.
-helm upgrade car carabiner/carabiner --version 0.1.0 -n backend \
+helm upgrade car carabiner/carabiner --version 0.2.0 -n backend \
   --set initialize=false --wait --timeout 15m
 ```
 

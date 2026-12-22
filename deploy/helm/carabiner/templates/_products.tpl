@@ -1,9 +1,7 @@
 {{/* Each source has one group and one private redrive topic. Keep the routes
-     and their Store policies together. Flint defaults follow scripts/local-whistle.sh
-     at anaregdesign/flint@2eb7d27958add640921eda281d2e6ff7c5e293cf. */}}
+     and their Store policies together. See anaregdesign/flint#82. */}}
 {{- define "carabiner.lanes" -}}
 {{- if .Values.flint.enabled }}
-- {lane: reconcile, partitions: 1, attempts: 5, first: 1s, maximum: 8s}
 - {lane: mail.auth, partitions: 4, attempts: 6, first: 1s, maximum: 15s}
 - {lane: mail.notification, partitions: 2, attempts: 8, first: 2s, maximum: 60s}
 - {lane: events, partitions: 2, attempts: 10, first: 5s, maximum: 5m}
@@ -36,6 +34,7 @@
   {{- $publisher = $f.publisherURI -}}
   {{- $_ := set $sub "push" (dict "endpoint" (printf "%s/push/%s" $f.workerOrigin $lane.lane)
       "audience" $f.workerOrigin "timeout" "20s") -}}
+  {{- $_ := set $sub "max_continuations" 65535 -}}
   {{- $_ := set $sub "max_in_flight" $lane.partitions -}}
   {{- $_ := set $sub "retry" (dict "max_attempts" $lane.attempts "initial_backoff" $lane.first
       "max_backoff" $lane.maximum "multiplier" 2 "jitter" true) -}}
@@ -45,10 +44,6 @@
 {{- $_ := set $sub "name" $group -}}
 {{- $_ := set $sub "redrive_topic" $redrive -}}
 {{- $topic := dict "name" $name "publish_client_uri" $publisher "subscriptions" (list $sub) -}}
-{{- if eq $name "flint.reconcile" -}}
-  {{- $_ := set $topic "tick_interval" "30s" -}}
-  {{- $_ := set $topic "tick_on_assignment" true -}}
-{{- end -}}
 {{- $routes = append $routes $topic -}}
 {{- range $id := list $name $redrive -}}
   {{- $policy = append $policy (dict "keyspace" (printf "whistle.%s" $v.namespace)
