@@ -8,15 +8,15 @@ require (
 	github.com/anaregdesign/flashlight/pb v0.12.0
 	github.com/anaregdesign/flashlight/sdks/go v0.17.0
 	github.com/anaregdesign/flashlight/sdks/go/direct v0.18.0
-	github.com/anaregdesign/flashlight/server v0.21.0
+	github.com/anaregdesign/flashlight/server v0.22.0
 	github.com/anaregdesign/hitch/sdk v0.18.0
 	github.com/anaregdesign/searchlight/pb v0.2.0
 	github.com/anaregdesign/searchlight/sdks/go v0.4.0
 	github.com/anaregdesign/searchlight/sdks/go/direct v0.9.0
-	github.com/anaregdesign/searchlight/server v0.9.0
+	github.com/anaregdesign/searchlight/server v0.10.1
 	github.com/anaregdesign/whistle/pb v0.7.0
 	github.com/anaregdesign/whistle/sdks/go v0.11.0
-	github.com/anaregdesign/whistle/server v0.15.0
+	github.com/anaregdesign/whistle/server v0.16.0
 	google.golang.org/protobuf v1.36.12
 )
 
