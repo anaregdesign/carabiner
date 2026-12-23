@@ -44,6 +44,33 @@ Whistle's released hosting `RegisterWorkers` receives the host's configured Work
 | Real-binary roles | `integration/run.sh shared`, cases `roles-rejected` and `roles-accepted` | pass. 205 rejected Lean rows plus a worker listener rejection exit before any product opens. 7 accepted rows start for real and open and register only the selected products. A role with no selected work registers nothing |
 | Events policy | `integration/run.sh shared`, case `events-policy` | pass. The initializer returns `permission_denied` and the host fails during open without binding |
 
+## Searchlight owning evidence and separate host checks
+
+The Searchlight owner supplied `searchlight-maintenance-evidence.json` and `searchlight-maintenance-evidence.zip` in session `a983cbdb-4e4e-43d9-a6b0-03cb8efe2359/files`. The archive SHA-256 is `e06ae9fc1efa7212fb57d0b0e103f0025d193673ef031942b25e6708a11ffd55`. Its `searchlight-maintenance-harness.bundle` SHA-256 is `109bd4ba9c22425fab284cad43e38d94466b56f49f8a227262c8858eda4dad5c`; the bundle requires the published server commit `f2f1829eac0b8f38608393a30f83f357818b0cdf`. Test harness commit `9bdb2e03cb8b89594bc0178e4ce784e5cb6639e9` is not published. Its production Direct code is unchanged from v0.9.0, commit `49ddc5b333caf82f368d6046fc2b69d27ee02695`.
+
+The owner's `GOTOOLCHAIN=go1.26.11 bash scripts/check-maintenance.sh` and `SEARCHLIGHT_TEST_SUBNET=10.245.23.0/24 GOTOOLCHAIN=go1.26.11 bash scripts/check-receiver.sh` passed at the harness revision; the latter **omits** `SEARCHLIGHT_TEST_VERSION` to run the new tests. The manifest and archive retain the commands, logs, checksums, assumptions and rejected mutations. This is separate product-side evidence, not a released Carabiner binary check.
+
+The owning live fixture observed actual Steps and Hitch logical `BatchGet`/`Scan` calls over 30.001 seconds of virtual clock, including startup; each entry below is both the BatchGet total and the Scan total:
+
+| Runtime pools | Namespaces | Polling | Events |
+| --- | --- | --- | --- |
+| 1 | 1 | 31 | 2 |
+| 2 | 1 | 62 | 4 |
+| 1 | 10 | 310 | 20 |
+| 2 | 10 | 620 | 40 |
+
+These are **two pools in one OS process**, not two Carabiner processes. They observe 31 versus 2 passes per target; zero actual maintenance before Pool.Run and after join; and zero idle Workers held. Assignment traffic is excluded from that matrix, no probes were sent, and Hitch transport/replication is not counted. The instantaneous test adapter makes real I/O consume zero scheduler-clock time; the result is not a real-latency measurement. An index with notifications disabled is polling, not a disabled product.
+
+The owning queued `aba` test observed one ACK attempt at 24 seconds minus 1 ns, none at equality or plus 1 ns, and none for stale assignment or partial transient/terminal failure; the callbacks are not themselves a native Hitch ACK. A negative-control 1 ns budget increase made equality fail as intended. Separate live tests observed a native ACK after 30 real idle seconds, zero repeated assignment opens/inspections in that sample and progress on eight other Namespaces while one Worker was held. Missed-event compaction used real writes and a withheld receiver; expiry was injected at the owning dispatcher seam, not caused by live retention expiration. Details and limits are in the manifest.
+
+For Carabiner, `CHECK_SUBNET=10.222.173.0/24 CARABINER_TEST_CASE=searchlight-host bash integration/run.sh shared` was run with the pinned Go toolchain and the host executable built from `421da36`. The fixture code is in the commit containing this record. Two runs using distinct per-process Consumer IDs passed all polling/events × 1/10 Namespace × 1/2 **actual worker-process** combinations. Each row used a separate serving process, wrote eight runs per index and observed compaction through the serving process's public `searchlight_runs` gauge; each events row also observed a subsequent Write reach the native Group ACK in every Namespace. Separate role checks observed no compaction during 2.2-second windows in serve-only, product-disabled, and unselected-worker configurations, followed by selected-worker compaction and no compaction during a 2.2-second window after worker join. These are bounded state observations, **not proof of zero reads or zero task executions**. Metrics scrapes, Search and Describe requests, readiness probes, and test-side `Inspect` are observer traffic; assignment, streams, SDK retries and transport calls were not counted. Timing is wall-clock and does not establish a deadline; some two-process events rows took roughly 30 seconds to settle ACKs.
+
+The first host ACK runs reused Consumer IDs across sequential cases and observed `maintenance assignment release unconfirmed` after join in both ten-Namespace events rows; a repeat failed in the two-process row. Their logs are `searchlight-host-matrix-ack.log` (SHA-256 `e0894d5dce8807363934f0a5cf80a57eab001be1d0e9330a8c628b8bdbef03b6`) and `searchlight-host-matrix-repeat.log` (`ca8a18538af5b6cfa6992912345ab923f9f9c0069b1acd73c6b6734d3ad591ca`) in this session's `files` directory. Successful unique-ID host logs are `searchlight-host-matrix-unique.log` (`d29013903f984f2543c5bf85c2f656fa0d22e88afeaf25af7d1770be357d0dcb`) and `searchlight-host-matrix-unique-repeat.log` (`09772096f877d0d6ab8471f49665c197671316be9dc848c8aa8aa09b0f570ae6`). **The owner also reproduced the failure with a unique Consumer** on the three-Store fixture and observed native `unavailable: assignment operation failed`; reuse is not established as its cause. The host quiesces and joins before calling public `ReleaseAssignments` and closes the client afterwards; unconfirmed release remains a failing shutdown, not a success or a retry in the host.
+
+An unpublished Searchlight Direct fix at commit `fb666902746ded40e35df4dea6b35cc9beead3ff` was separately tested in the host using a temporary modfile replacing Direct only; Server remained v0.10.1. The Linux host executable SHA-256 was `e50940cb945876e12b54c64a089240b7684ea4c71cf567cf4efe0e2440f8548f`; its Direct `receiver.go` matched the candidate commit with SHA-256 `2d5512b98cf2d1f8d92abd82fdd2cbf33a0079f5d80ee323254b228819c2111c`. Two complete host matrix runs passed, including ACK and shutdown (`searchlight-host-candidate-1.log` SHA-256 `de1b6b054e959e4dedeaa4a8430bd784dc0bdba0643991d5a422c5a1295e934f`, and `searchlight-host-candidate-2.log` `e7e824515e040305f9fabf67a14f7e860794a9950a15341084145185a6969b82`). These are bounded candidate results, not evidence that the fix is published or that every transient release failure is resolved. No replacement was added to the repository manifests.
+
+At this fixture revision, `helm lint --strict deploy/helm/carabiner`, `python3 deploy/helm/check.py` and `python3 deploy/helm/check_flint.py` passed. The checks include polling/events/disabled fresh, upgrade and reuse renders for the application and Flint profiles, not a live upgrade or a candidate image.
+
 ## Red by design
 
 | Check | Reason |
@@ -57,7 +84,8 @@ Both turn green only after the Flashlight release moves these loops into the poo
 
 * `go test -race -count=1 ./...` is red because of the inventory test above. Every other package passes.
 * `bash integration/run.sh both`, `CARABINER_MEASURE=1 bash scripts/scale-host.sh` and a candidate image smoke have not run.
-* The 31, 2 and 0 pass counts, the events and polling `BatchGet` and `Scan` comparison, the 24 s ACK boundary, partial failure and offset expiry cases, one and two process scaling, one and ten Namespace call scaling and the separate counts of probes, assignment traffic and idle streams. They need Searchlight evidence from its owner and are not asserted here.
+* Host-level actual maintenance-pass and `BatchGet`/`Scan` counts, zero actual reads/tasks for disabled and unselected work, and separately measured probe, assignment, transport and stream traffic. The owning virtual-clock results and host compaction observations above do not establish these counts.
+* A released Searchlight fix and host verification of its published dependency closure; the intermittent assignment-release failure is not dismissed by passing runs.
 * Flashlight governor refresh Task and the final cost vectors. Provisional costs are TTL 17 MiB, static projection (4 + BatchKeys) MiB plus 256 KiB, managed Receiver 2 MiB. Two 8 MiB Receivers plus the TTL Task already need 33 MiB for the roster.
 * Flint compatibility with a candidate runtime.
 

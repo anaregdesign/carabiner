@@ -96,8 +96,13 @@ cat > "$work/client/policy.json" <<'POLICY'
  {"keyspace":"whistle.shop","id":"retry-pull","partitions":2,"publishers":["whistle-fixture"],"groups":{"pull":["whistle-fixture"]},"retention_bytes":1048576,"retain_until_ack":true},
  {"keyspace":"searchlight.flint","id":"searchlight-maintenance","partitions":1,"publishers":["searchlight-fixture"],"groups":{"searchlight-maintain":["searchlight-fixture"]},"retention_bytes":1048576,"retention_millis":3600000},
  {"keyspace":"flashlight.flint","id":"changes","partitions":1,"publishers":["flashlight-fixture"],"groups":{"flashlight-projections":["flashlight-fixture"],"external":["flashlight-fixture"]},"retention_bytes":1048576,"retain_until_ack":true}
-]
 POLICY
+searchlight_grants=""
+for n in {0..30}; do
+ printf ',\n {"keyspace":"searchlight.n%s","id":"searchlight-maintenance","partitions":1,"publishers":["searchlight-fixture"],"groups":{"searchlight-maintain":["searchlight-fixture"]},"retention_bytes":1048576,"retention_millis":3600000}' "$n" >> "$work/client/policy.json"
+ searchlight_grants+=",coordinator/searchlight-fixture=searchlight.n$n"
+done
+printf '\n]\n' >> "$work/client/policy.json"
 cp ../internal/host/testdata/roles.txt "$work/client/roles.txt"
 chmod 644 "$work/client/cursor" "$work/client/policy.json" "$work/client/roles.txt"
 incarnation=$(openssl rand -hex 16)
@@ -107,17 +112,26 @@ for n in 1 2 3; do
  docker run -d --name "$name-$n" --network "$name" --network-alias "store-$n" \
   --env "HITCH_STORE_ID=$n" --env HITCH_STORE_BOOTSTRAP=true \
   --env HITCH_STORE_SEEDS=1=https://store-1:8443,2=https://store-2:8443,3=https://store-3:8443 \
-  --env HITCH_STORE_KEYSPACE_GRANTS=coordinator/whistle-fixture=whistle.flint,coordinator/whistle-fixture=whistle.shop,coordinator/searchlight-fixture=searchlight.flint,coordinator/flashlight-fixture=flashlight.flint,coordinator/searchlight-fixture=searchlight.shop,coordinator/searchlight-fixture=searchlight.blog \
+  --env "HITCH_STORE_KEYSPACE_GRANTS=coordinator/whistle-fixture=whistle.flint,coordinator/whistle-fixture=whistle.shop,coordinator/searchlight-fixture=searchlight.flint,coordinator/flashlight-fixture=flashlight.flint,coordinator/searchlight-fixture=searchlight.shop,coordinator/searchlight-fixture=searchlight.blog$searchlight_grants" \
   --env "HITCH_CLUSTER_INCARNATION=$incarnation" --env HITCH_STORE_DATA_DIR=/var/lib/hitch \
   --env HITCH_TLS_CA_FILE=/tls/ca.pem --env HITCH_TLS_CERT_FILE=/tls/cert.pem --env HITCH_TLS_KEY_FILE=/tls/key.pem \
   --env "HITCH_STORE_MESSAGING=$(cat "$work/client/policy.json")" \
   --volume "$work/store-$n:/tls:ro" --volume /var/lib/hitch "$image" >/dev/null
 done
+test_run='^TestCombined$'
+if [[ ${CARABINER_TEST_CASE:-} = searchlight-host ]]; then
+  test_run='^TestCombined$/^searchlight-host$'
+elif [[ -n ${CARABINER_TEST_CASE:-} ]]; then
+  echo "Unknown CARABINER_TEST_CASE" >&2
+  exit 1
+fi
 docker run --rm --name "$name-check" --network "$name" --read-only --tmpfs /tmp --env "RUN_MODE=$kind" \
   --volume "$work/client:/test:ro" --volume "$work/tools:/tools:ro" \
-  --volume "$clients:/clients:ro" --user 65532:65532 --entrypoint /tools/check node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 -test.v -test.timeout=300s -test.run='^TestCombined$' | tee "$work/result"
+  --volume "$clients:/clients:ro" --user 65532:65532 --entrypoint /tools/check node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 -test.v -test.timeout=300s -test.run="$test_run" | tee "$work/result"
 grep -q '^--- PASS: TestCombined ' "$work/result"
-if [[ "$kind" = both ]]; then
+if [[ ${CARABINER_TEST_CASE:-} = searchlight-host ]]; then
+  grep -Fq -- '--- PASS: TestCombined/searchlight-host (' "$work/result"
+elif [[ "$kind" = both ]]; then
   for caseName in standalone shared switch-back; do grep -Fq -- "--- PASS: TestCombined/$caseName (" "$work/result"; done
 else
   grep -Fq -- "--- PASS: TestCombined/$kind (" "$work/result"

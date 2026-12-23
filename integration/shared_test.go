@@ -23,6 +23,7 @@ func launch(t *testing.T, m map[string]string) (func(), chan error) {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
 	check(t, cmd.Start())
+	t.Logf("carabiner process pid=%d", cmd.Process.Pid)
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	stop := sync.OnceFunc(func() {
