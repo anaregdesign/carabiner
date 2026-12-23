@@ -8,6 +8,8 @@ Code revisions below are local to `piroyoung-carabiner-worker-integration`.
 
 ## Status by stage
 
+At local revision `3f57ac44e0764b07a969964c8e0f5809474b4ff9`, `GOTOOLCHAIN=go1.26.11 GOWORK=off bash scripts/verify.sh` passed its whole-file glossary scan, Lean build and audits, and generated trace comparisons. Log SHA-256 `e2514ffd00bde1c4428829c1f35b7548da585370722b857d126bf74cd53405ee` is retained in the session files. This is not the final integrated dependency revision.
+
 | Stage | State |
 | --- | --- |
 | Locally implemented | CAR-WORK-04 chart modes, CAR-WORK-01/05 host role matrix, capacity tests and Lean model |
