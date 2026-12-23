@@ -20,7 +20,10 @@ run_cmd do
       `Chart.readinessOnly, `Chart.restartIndependent, `Chart.readinessRequired,
       `Chart.accepted_iff, `Chart.jobs_iff, `Chart.upgradeSafe, `Chart.boundaries, `Chart.quorum_iff,
       `Chart.survived, `Chart.singleLoss, `Chart.initial, `Chart.preserve, `Chart.serialLosses,
-      `Chart.duplicateLoss, `Chart.recoveryExample, `Chart.twoLosses, `Chart.colocation] do
+      `Chart.duplicateLoss, `Chart.recoveryExample, `Chart.twoLosses, `Chart.colocation,
+      `Chart.parse_default, `Chart.parse_exact, `Chart.parse_unknown, `Chart.notifies_iff, `Chart.selected_iff,
+      `Chart.disabledOmits, `Chart.pollingUnchanged, `Chart.eventsAdds, `Chart.receiversFit,
+      `Chart.noJobsNoInitializers] do
     unless (env.find? required).any (·.isTheorem) do
       throwError "Missing theorem {required}"
     let some idx := env.getModuleIdxFor? required | throwError "Missing module for {required}"
@@ -78,3 +81,14 @@ example (p : Host.Phase) (checks : List Bool) (hasPool active timely : Bool) :
       p = .running ∧ (∀ result ∈ checks, result = true) ∧
       (hasPool = true → active = true) ∧ timely = true :=
   Host.hostReady_iff p checks hasPool active timely
+
+-- CAR-WORK-04. Bind the mode decisions to the chart contract.
+example : Chart.parseMode none = some .polling := Chart.parse_default
+
+example (s : String) (a : s ≠ "polling") (b : s ≠ "events") (c : s ≠ "disabled") :
+    Chart.parseMode (some s) = none :=
+  Chart.parse_unknown s a b c
+
+example (m : Chart.Mode) : Chart.notifies m = true ↔ m = .events := Chart.notifies_iff m
+
+example (m : Chart.Mode) : 1 ≤ Chart.receivers m ∧ Chart.receivers m ≤ 2 := Chart.receiversFit m

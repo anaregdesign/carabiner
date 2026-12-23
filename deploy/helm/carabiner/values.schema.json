@@ -59,7 +59,13 @@
       }
     },
     "bootstrap": {"$ref": "#/definitions/tool"},
-    "searchlight": {"$ref": "#/definitions/tool"},
+    "searchlight": {
+      "type": "object", "additionalProperties": false, "required": ["image"],
+      "properties": {
+        "image": {"$ref": "#/definitions/image"},
+        "mode": {"enum": ["polling", "events", "disabled"]}
+      }
+    },
     "flashlight": {"$ref": "#/definitions/tool"}
   },
   "definitions": {

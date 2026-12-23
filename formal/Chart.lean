@@ -139,6 +139,79 @@ end Chart
 
 namespace Chart
 
+-- CAR-WORK-04. searchlight.mode names one of three behaviors. Omitting it keeps
+-- the compatibility default and any other name is rejected. Only events adds a
+-- notification Receiver and a replay Topic. disabled removes every Searchlight
+-- registration, Job, grant and credential while the shared Hitch roots remain.
+inductive Mode where
+  | polling | events | disabled
+  deriving DecidableEq, Repr
+
+def parseMode : Option String → Option Mode
+  | none => some .polling
+  | some "polling" => some .polling
+  | some "events" => some .events
+  | some "disabled" => some .disabled
+  | some _ => none
+
+def selected (m : Mode) : Bool := m != .disabled
+def notifies (m : Mode) : Bool := m == .events
+
+-- Whistle delivery needs one Receiver. Notification-enabled Searchlight adds one.
+def receivers (m : Mode) : Nat := if notifies m then 2 else 1
+
+-- Product settings, Store grants and replay Topics for one Namespace.
+def grants (m : Mode) : Nat := if selected m then 3 else 2
+def replayTopics (m : Mode) : Nat := if notifies m then 1 else 0
+def initializers (m : Mode) (jobs : Bool) : Nat :=
+  if jobs then (if selected m then 2 else 1) else 0
+
+theorem parse_default : parseMode none = some .polling := rfl
+
+theorem parse_exact (s : String) (m : Mode) :
+    parseMode (some s) = some m ↔
+      (s = "polling" ∧ m = .polling) ∨ (s = "events" ∧ m = .events) ∨
+      (s = "disabled" ∧ m = .disabled) := by
+  unfold parseMode
+  split <;> simp_all <;> grind
+
+theorem parse_unknown (s : String) (a : s ≠ "polling") (b : s ≠ "events") (c : s ≠ "disabled") :
+    parseMode (some s) = none := by
+  unfold parseMode
+  split <;> simp_all
+
+theorem notifies_iff (m : Mode) : notifies m = true ↔ m = .events := by
+  cases m <;> simp [notifies]
+
+theorem selected_iff (m : Mode) : selected m = false ↔ m = .disabled := by
+  cases m <;> simp [selected]
+
+theorem disabledOmits :
+    selected .disabled = false ∧ notifies .disabled = false ∧ grants .disabled = 2 ∧
+      replayTopics .disabled = 0 ∧ initializers .disabled true = 1 ∧ receivers .disabled = 1 := by
+  decide
+
+theorem pollingUnchanged :
+    selected .polling = true ∧ notifies .polling = false ∧ grants .polling = 3 ∧
+      replayTopics .polling = 0 ∧ initializers .polling true = 2 ∧ receivers .polling = 1 := by
+  decide
+
+theorem eventsAdds :
+    selected .events = true ∧ grants .events = 3 ∧ replayTopics .events = 1 ∧
+      initializers .events true = 2 ∧ receivers .events = 2 := by
+  decide
+
+-- Two Receivers fit the default process limit of two.
+theorem receiversFit (m : Mode) : 1 ≤ receivers m ∧ receivers m ≤ 2 := by
+  cases m <;> decide
+
+theorem noJobsNoInitializers (m : Mode) : initializers m false = 0 := by
+  cases m <;> rfl
+
+end Chart
+
+namespace Chart
+
 -- CAR-HA-02. Only the readiness probe can consult the workload gate.
 -- The chart trace is compared to both Pod templates in the packaged chart.
 inductive Probe where

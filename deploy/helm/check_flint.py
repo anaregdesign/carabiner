@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from check import HERE, check_probes, environment, named, render
+from check import HERE, MODES, REPLAY, check_probes, environment, named, render
 
 # anaregdesign/flint#82
 LANES = {
@@ -19,7 +19,7 @@ DOCUMENT = "spiffe://flint.local/document"
 PUBLISHER = "spiffe://flint.local/publisher"
 
 
-def check_profile(resources, namespace, fresh):
+def check_profile(resources, namespace, fresh, mode="polling"):
     pod = resources["Deployment"]["ha"]["spec"]["template"]["spec"]
     assert pod["serviceAccountName"] == "carabiner-flint-push"
     server, = pod["containers"]
@@ -30,8 +30,24 @@ def check_profile(resources, namespace, fresh):
     assert json.loads(env["FLASHLIGHT_NAMESPACES"]) == [namespace]
     assert env["FLASHLIGHT_TLS_CLIENT_CA_FILE"] == "/tls/server/flashlight-ca.pem"
     assert env["WHISTLE_TLS_CLIENT_CA_FILE"] == "/tls/server/whistle-ca.pem"
-    assert json.loads(env["SEARCHLIGHT_INDEXES"])[0]["writers"] == ["spiffe://carabiner.local/search"]
     assert ("Job" in resources) == fresh
+    volume = named(pod["volumes"])["server"]["secret"]
+    if mode == "disabled":
+        assert not [k for k in env if k.startswith("SEARCHLIGHT_")]
+        assert env["CARABINER_PRODUCTS"] == "whistle,flashlight" and env["CARABINER_WORKERS"] == "whistle"
+        assert "searchlight" not in named(pod["volumes"])
+        assert [i["key"] for i in volume["items"]] == ["cert.pem", "key.pem", "flashlight-ca.pem", "whistle-ca.pem"]
+        assert ("ha-init-searchlight" in resources.get("Job", {})) is False
+    else:
+        assert "items" not in volume
+        index, = json.loads(env["SEARCHLIGHT_INDEXES"])
+        assert index["writers"] == ["spiffe://carabiner.local/search"]
+        assert index.get("maintenance_events", False) is (mode == "events")
+        assert env["CARABINER_WORKERS"] == "whistle,searchlight"
+        assert ("ha-init-searchlight" in resources.get("Job", {})) is fresh
+        if fresh:
+            searchlight = environment(named(resources["Job"]["ha-init-searchlight"]["spec"]["template"]["spec"]["containers"])["initialize"])
+            assert searchlight["SEARCHLIGHT_INDEXES"] == env["SEARCHLIGHT_INDEXES"]
     if fresh:
         init = resources["Job"]["ha-init-flashlight"]["spec"]["template"]["spec"]
         settings = environment(named(init["containers"])["initialize"])
@@ -47,6 +63,9 @@ def check_profile(resources, namespace, fresh):
         check_probes(store, "HITCH_STORE")
         assert environment(store)["HITCH_STORE_MESSAGING"] == policy
     topics = json.loads(policy)
+    replay = [t for t in topics if t["id"] == "searchlight-maintenance"]
+    assert replay == ([{**REPLAY, "keyspace": "searchlight." + namespace}] if mode == "events" else [])
+    topics = [t for t in topics if t not in replay]
     bindings = {t["id"]: t for t in topics}
     assert len(bindings) == len(topics) == 8
     routes, = json.loads(env["WHISTLE_NAMESPACES"])
@@ -85,6 +104,14 @@ def main():
     check_profile(render(chart, *args, "--is-upgrade"), "flint", False)
     check_profile(render(chart, *args, "--set", "namespace=issuer"), "issuer", False)
     render(chart, *profile, rejection="workerOrigin")
+    # Fresh install, upgrade and reuse for every mode. The shipped overlay selects events.
+    for mode in MODES:
+        select = ["-f", HERE / "events.yaml"] if mode == "events" else ["--set", "searchlight.mode=" + mode]
+        check_profile(render(chart, *args, *select, "--set", "initialize=true"), "flint", True, mode)
+        check_profile(render(chart, *args, *select, "--is-upgrade"), "flint", False, mode)
+        check_profile(render(chart, *args, *select), "flint", False, mode)
+    # Both profiles accept the same shipped overlay.
+    assert "maintenance_events" in render(chart, "-f", HERE / "events.yaml", "--set", "initialize=true")["Job"]["ha-init-searchlight"]["spec"]["template"]["spec"]["containers"][0]["env"][-1]["value"]
     for setting, error in [
         ("flint.documentURI=" + PUBLISHER, "distinct Document"),
         ("flint.publisherURI=spiffe://carabiner.local/search", "distinct Document"),
@@ -96,7 +123,7 @@ def main():
         ("flint.workerOrigin=" + ORIGIN + ".invalid", "workerOrigin"),
     ]:
         render(chart, *args, "--set-string", setting, rejection=error)
-    print("Flint profile: 3 renders and 9 rejections passed, 2 indexes and 4 Push routes checked")
+    print("Flint profile: 13 renders and 9 rejections passed, 2 indexes, 4 Push routes and 3 Searchlight modes checked")
 
 
 if __name__ == "__main__":

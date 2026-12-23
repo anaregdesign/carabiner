@@ -1,3 +1,23 @@
+{{/* searchlight.mode selects polling (default), events or disabled. Keep the
+     compatibility default so an existing release stays on polling. */}}
+{{- define "carabiner.searchlight" -}}
+{{- $mode := default "polling" (.Values.searchlight).mode -}}
+{{- if not (has $mode (list "polling" "events" "disabled")) -}}
+{{- fail (printf "searchlight.mode must be polling, events or disabled, not %q" $mode) -}}
+{{- end -}}
+{{- $mode -}}
+{{- end -}}
+
+{{/* Products served by the Carabiner process, in a stable order. */}}
+{{- define "carabiner.productNames" -}}
+{{- if eq (include "carabiner.searchlight" .) "disabled" -}}whistle,flashlight{{- else -}}whistle,searchlight,flashlight{{- end -}}
+{{- end -}}
+
+{{/* Initialization Jobs exist only for selected products. */}}
+{{- define "carabiner.initializers" -}}
+{{- if eq (include "carabiner.searchlight" .) "disabled" -}}flashlight{{- else -}}searchlight,flashlight{{- end -}}
+{{- end -}}
+
 {{/* Each source has one group and one private redrive topic. Keep the routes
      and their Store policies together. See anaregdesign/flint#82. */}}
 {{- define "carabiner.lanes" -}}
@@ -55,13 +75,22 @@
 {{- dict "policy" $policy "routes" $routes | mustToJson -}}
 {{- end -}}
 
+{{/* One replay Topic per participating Keyspace, with the existing coordinator
+     grant and no protected retention. Only the events mode adds it. */}}
 {{- define "carabiner.messaging" -}}
-{{- (include "carabiner.whistle" . | fromJson).policy | mustToJson -}}
+{{- $policy := (include "carabiner.whistle" . | fromJson).policy -}}
+{{- if eq (include "carabiner.searchlight" .) "events" -}}
+{{- $policy = append $policy (dict "keyspace" (printf "searchlight.%s" .Values.namespace)
+    "id" "searchlight-maintenance" "partitions" 1
+    "publishers" (list "searchlight") "groups" (dict "searchlight-maintain" (list "searchlight"))
+    "retention_bytes" 1048576 "retention_millis" 3600000) -}}
+{{- end -}}
+{{- $policy | mustToJson -}}
 {{- end -}}
 
 {{- define "carabiner.grants" -}}
 {{- $grants := list -}}
-{{- range $product := list "whistle" "searchlight" "flashlight" -}}
+{{- range $product := splitList "," (include "carabiner.productNames" .) -}}
 {{- $grants = append $grants (printf "coordinator/%s=%s.%s" $product $product $.Values.namespace) -}}
 {{- end -}}
 {{- join "," $grants -}}
@@ -82,22 +111,26 @@
 {{- define "carabiner.indexes" -}}
 {{- $articles := dict "namespace" .Values.namespace "name" "articles" "fields" (list "body")
     "partitions" 1 "writers" (list .Values.clientURI) -}}
+{{- if eq (include "carabiner.searchlight" .) "events" -}}
+{{- $_ := set $articles "maintenance_events" true -}}
+{{- end -}}
 - name: SEARCHLIGHT_INDEXES
   value: {{ list $articles | mustToJson | replace "$" "$$" | quote }}
 {{- end -}}
 
 {{- define "carabiner.products" -}}
 {{- $f := .Values.flint -}}
+{{- $searchlight := ne (include "carabiner.searchlight" .) "disabled" -}}
 {{- $routes := (include "carabiner.whistle" . | fromJson).routes -}}
 {{- $namespace := dict "name" .Values.namespace "topics" $routes -}}
 {{- $document := ternary $f.documentURI .Values.clientURI $f.enabled -}}
 - name: CARABINER_MODE
   value: all
 - name: CARABINER_PRODUCTS
-  value: whistle,searchlight,flashlight
+  value: {{ include "carabiner.productNames" . }}
 - name: CARABINER_WORKERS
-  value: whistle,searchlight
-{{- range $product := list "whistle" "searchlight" "flashlight" }}
+  value: {{ ternary "whistle,searchlight" "whistle" $searchlight }}
+{{- range $product := splitList "," (include "carabiner.productNames" .) }}
 {{ include "carabiner.coordinator" (dict "root" $ "product" $product) }}
 - name: {{ upper $product }}_TLS_CLIENT_CA_FILE
   {{- if and $f.enabled (ne $product "searchlight") }}
@@ -113,6 +146,7 @@
 - name: WHISTLE_CONSUMER_ID
   valueFrom:
     fieldRef: {fieldPath: metadata.uid}
+{{- if $searchlight }}
 {{ include "carabiner.indexes" . }}
 - name: SEARCHLIGHT_CURSOR_KEY_FILE
   value: /tls/server/cursor
@@ -121,17 +155,34 @@
     fieldRef: {fieldPath: metadata.uid}
 - name: SEARCHLIGHT_WORKING_BYTES
   value: "402653184"
+{{- end }}
 - name: FLASHLIGHT_NAMESPACES
   value: {{ list .Values.namespace | mustToJson | quote }}
 - name: FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS
   value: {{ list $document | mustToJson | replace "$" "$$" | quote }}
 {{- end -}}
 
+{{/* Without Searchlight, project only the server keys that remain in use.
+     The cursor key is omitted and the shared trust roots are kept. */}}
+{{- define "carabiner.serverKeys" -}}
+{{- if eq (include "carabiner.searchlight" .) "disabled" -}}
+items:
+  - {key: cert.pem, path: cert.pem}
+  - {key: key.pem, path: key.pem}
+  {{- if .Values.flint.enabled }}
+  - {key: flashlight-ca.pem, path: flashlight-ca.pem}
+  - {key: whistle-ca.pem, path: whistle-ca.pem}
+  {{- else }}
+  - {key: client-ca.pem, path: client-ca.pem}
+  {{- end }}
+{{- end -}}
+{{- end -}}
+
 {{- define "carabiner.productVolumes" -}}
 - name: messaging
   configMap:
     name: {{ .Release.Name }}-messaging
-{{- range $product := list "whistle" "searchlight" "flashlight" }}
+{{- range $product := splitList "," (include "carabiner.productNames" .) }}
 - name: {{ $product }}
   secret:
     secretName: {{ $.Release.Name }}-{{ $product }}-tls
@@ -141,7 +192,7 @@
 
 {{- define "carabiner.productMounts" -}}
 - {name: messaging, mountPath: /etc/whistle, readOnly: true}
-{{- range $product := list "whistle" "searchlight" "flashlight" }}
+{{- range $product := splitList "," (include "carabiner.productNames" .) }}
 - {name: {{ $product }}, mountPath: /tls/{{ $product }}, readOnly: true}
 {{- end }}
 {{- end -}}

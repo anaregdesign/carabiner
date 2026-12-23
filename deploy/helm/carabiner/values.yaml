@@ -31,8 +31,13 @@ bootstrap:
   # curl 8.24.0
   image: docker.io/curlimages/curl@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
 
-# Initialization only. Match the hosted server modules in go.mod.
+# Image: initialization only. Match the hosted server modules in go.mod.
+# Mode: polling keeps the 1 s maintenance index and registers no replay Topic.
+# events adds one replay Topic and maintenance_events on every registration of a
+# fresh install. disabled omits Searchlight, its Job, grants and credentials.
+# Keep the mode chosen at install. Never switch a retained release in place.
 searchlight:
+  mode: polling
   # v0.10.1
   image: ghcr.io/anaregdesign/searchlight@sha256:e593b917bf25acd3b41c9cb4d669a36c9b11fab7bc3b9327a43b583d31f8a9b8
 flashlight:

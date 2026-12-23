@@ -56,6 +56,7 @@ initContainers:
         done
       - wait-for-initialization
       - {{ .Release.Namespace | quote }}
-      - {{ .Release.Name }}-init-searchlight
-      - {{ .Release.Name }}-init-flashlight
+      {{- range $product := splitList "," (include "carabiner.initializers" .) }}
+      - {{ $.Release.Name }}-init-{{ $product }}
+      {{- end }}
 {{- end }}

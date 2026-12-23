@@ -83,5 +83,10 @@ spec:
         {{- include "carabiner.bootstrapVolume" . | nindent 8 }}
         {{- end }}
         - name: server
-          secret: {secretName: {{ .Release.Name }}-server-tls, defaultMode: 0440}
+          secret:
+            secretName: {{ .Release.Name }}-server-tls
+            defaultMode: 0440
+            {{- with include "carabiner.serverKeys" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
         {{- include "carabiner.productVolumes" . | nindent 8 }}

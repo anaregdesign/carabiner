@@ -1,0 +1,9 @@
+# Fresh installs only. Combine with the application defaults or with flint.yaml:
+#   helm install carabiner ./carabiner -f events.yaml --set initialize=true
+#   helm install carabiner ./carabiner -f flint.yaml -f events.yaml --set initialize=true ...
+# Adds the Searchlight replay Topic to all three Stores and maintenance_events to the
+# initializer, writer and maintenance registrations. Searchlight then needs one
+# more Receiver. The default limit of two covers Whistle and Searchlight.
+# Never apply this file to a release that already runs with polling.
+searchlight:
+  mode: events

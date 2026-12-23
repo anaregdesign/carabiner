@@ -19,7 +19,10 @@ metadata:
 rules:
   - apiGroups: ["batch"]
     resources: ["jobs"]
-    resourceNames: [{{ .Release.Name }}-init-searchlight, {{ .Release.Name }}-init-flashlight]
+    resourceNames:
+      {{- range $product := splitList "," (include "carabiner.initializers" .) }}
+      - {{ $.Release.Name }}-init-{{ $product }}
+      {{- end }}
     verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
