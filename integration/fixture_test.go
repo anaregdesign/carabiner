@@ -149,12 +149,13 @@ func mixed(m map[string]string, mode string) {
 	m["CARABINER_POOL_WORKERS"] = "1"
 	m["CARABINER_POOL_STREAMS"] = "1"
 	m["CARABINER_POOL_RECEIVERS"] = "2"
+	m["FLASHLIGHT_WORKLOADS"] = "ttl,projection"
 	m["FLASHLIGHT_PROJECTION_CONSUMER"] = "projector"
 	m["FLASHLIGHT_PROJECTION_PARTITION"] = "0"
 	m["SEARCHLIGHT_MAINTENANCE_CONSUMER"] = "maintenance-" + mode
 	if mode == "all" {
 		for key, value := range m {
-			if strings.HasPrefix(key, "FLASHLIGHT_HITCH_") || strings.HasPrefix(key, "FLASHLIGHT_PROJECTION_") || key == "FLASHLIGHT_NAMESPACES" {
+			if strings.HasPrefix(key, "FLASHLIGHT_HITCH_") || strings.HasPrefix(key, "FLASHLIGHT_PROJECTION_") || key == "FLASHLIGHT_NAMESPACES" || key == "FLASHLIGHT_WORKLOADS" {
 				m["WORKER_"+key] = value
 			}
 		}
