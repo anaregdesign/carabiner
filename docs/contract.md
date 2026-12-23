@@ -1,6 +1,6 @@
 # Carabiner service contract
 
-[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) covers worker handoff. [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) covers the shared receiver. The twelve host rules apply to the [Issue 15](https://github.com/anaregdesign/carabiner/issues/15) chart. [Issue 19](https://github.com/anaregdesign/carabiner/issues/19) applies HP-01 through HP-04 to probes. Product specifications govern storage, delivery, request limits and permissions.
+[Issue 3](https://github.com/anaregdesign/carabiner/issues/3) defines [Namespace hosting](namespace.md). [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) covers worker handoff. [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) covers the shared receiver. The twelve host rules apply to the [Issue 15](https://github.com/anaregdesign/carabiner/issues/15) chart. [Issue 19](https://github.com/anaregdesign/carabiner/issues/19) applies HP-01 through HP-04 to probes. [Issue 23](https://github.com/anaregdesign/carabiner/issues/23) extends worker selection, shared capacity and chart modes. Product specifications govern storage, delivery, request limits and permissions.
 
 ## Glossary
 
@@ -26,7 +26,7 @@
 | G19 | role | Selection of serving, worker execution or both. | CAR-09, CAR-HA-01 |
 | G20 | index | A Searchlight registration with a local name in a Namespace. | CAR-10 |
 | G21 | host | The process that opens runtimes and owns their lifetime. | CAR-02 |
-| G22 | pool | The bounded capacity shared by one class of calls. | CAR-06 |
+| G22 | pool | Bounded capacity for one class of RPCs, or the shared Camp scheduler for selected background tasks, as stated by the rule. | CAR-06, CAR-09 |
 | G23 | discovery | Finding reachable replicas outside the process. | CAR-10 |
 | G26 | trust roots | The certificate authorities accepted by one product. | CAR-05, CAR-HA-02, CAR-HA-03 |
 | G27 | stream | Responses to one Flashlight WatchChanges request. | CAR-01 |
@@ -82,6 +82,8 @@
 | G79 | cache | The last completed readiness check result, valid for less than one second from completion. | CAR-07 |
 | G80 | Service | Kubernetes endpoint routing traffic to selected Pods. | CAR-HA-02 |
 | G81 | sidecar | Additional container running with the application in one Pod. | CAR-HA-02 |
+| G82 | autonomous work | Product tasks that run without a foreground request. Startup validation is separate. | CAR-09 |
+| G83 | workload | A product-owned selection of background tasks. | CAR-09 |
 
 ## Rules
 
@@ -113,6 +115,10 @@ On planned shutdown stop readiness, quiesce the shared worker pool and drain RPC
 
 ### CAR-09
 In the serve role run RPCs and check local storage. In the worker role run selected tasks without an RPC listener. Each role can use the health listener. In the all role do both and supervise Whistle delivery when enabled. Products handle event reception, duplicates, recovery, bounded retries, assignment and time based work. The host owns one shared worker pool when background work is enabled. Initialization and administration remain separate.
+
+The worker role requires a nonempty explicit worker list that is a subset of configured products. The serve role rejects any explicit worker list, including an empty list. In the all role an omitted list selects Whistle when configured, otherwise none. An explicit all role list must include Whistle when configured. Reject empty explicit lists, duplicates, unknown names and workers outside configured products. Construct no worker pool for no selected work.
+
+Run no autonomous work before the pool starts, in serve or unselected products, or after join. Startup validation may read storage or files without starting autonomous work. Only public product hosting APIs parse product settings and own time based work, retries and delivery. Forward the configured worker limit unchanged. Flashlight owns workload selection: projection is the default, and TTL requires explicit selection.
 
 ### CAR-10
 Every replica opens the same product definitions. A client selects a Namespace explicitly. The client URI authenticates the caller. A Keyspace name grants no permission. Identical index names in different Namespaces must map to separate storage. External discovery and load balancing can replace a replica without moving stored data. Do not require sticky routing.

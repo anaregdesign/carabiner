@@ -1,4 +1,4 @@
-# Verification record for v0.7.0
+# Verification record
 
 [Issue 11](https://github.com/anaregdesign/carabiner/issues/11) covers [multi-product hosting](scale.md). [Issue 8](https://github.com/anaregdesign/carabiner/issues/8) adds the shared Whistle receiver. [Issue 6](https://github.com/anaregdesign/carabiner/issues/6) extends [Issue 3](https://github.com/anaregdesign/carabiner/issues/3) with planned shutdown and handoff. Each CI run checks the commit that it builds with the [contract](contract.md), Lean 4.36.0 and Go 1.26.11. The dependency versions and hashes are in go.mod and go.sum. Integration uses the matching clients, the executable from the image and three isolated Hitch Stores. The standalone commands use the same versions.
 
@@ -15,6 +15,30 @@ CARABINER_MEASURE=1 bash scripts/scale-host.sh
 ~~~
 
 Set `CARABINER_BINARY` to test an existing Linux executable for the Docker host architecture. The fixture needs a local Docker socket, Bash, OpenSSL, Node and npm. Use `CHECK_SUBNET` to select an unused private subnet. The fixture tests actual TLS and delivery. The race detector covers the local Go tests. The Node SDK source revisions are pinned in [node.sh](../integration/node.sh).
+
+## Shared workers for Issue 23
+
+[Issue 23](https://github.com/anaregdesign/carabiner/issues/23) extends CAR-09,
+CAR-12 and the chart rules. Revision-specific commands, failures and product
+observations are retained in [the evidence record](evidence-issue-23.md).
+
+| Requirement | Proven in the model | Implementation comparison |
+| --- | --- | --- |
+| CAR-WORK-01 | Roles.lean enumerates 252 configurations; `workerNeedsList`, `allWhistle`, `allSubset` and `allIdle` constrain selection. | `TestWorkerSelection`, real accepted/rejected role rows, public hosting import checks, and autonomous source inventory. |
+| CAR-WORK-02 | The host model does not prove Flashlight internals. | Released Workers APIs; TTL, projection, publisher and feedback observations; `TestFlashlightHandoff` checks retained static ownership before the inspected lease deadline and progress by the same replacement after expiry. |
+| CAR-WORK-03 | The host model assumes product-owned work registrations. | `TestWhistleWorkersForwarded` checks configured limits; actual maintenance, sampling and tick observations distinguish startup reads from autonomous work. |
+| CAR-WORK-04 | Chart mode decisions and fresh/upgrade/reuse traces. | Native Write-to-ACK, rejected event policy, polling/events process matrices, both profile render checks and isolated kind lifecycle tests. |
+| CAR-WORK-05 | `slotsFit`, `rosterOrder`, `rosterExact`, `rosterShortByte` and `rosterNotConcurrent`. | `TestReceiverSlots`, `TestConcurrentCapacity`, `TestOneWorkerIdleReaders`, `TestQueueOverflowRunsOnce`, `TestFailuresAndForeground`, and actual product roster/Receiver integration. |
+
+Roster fit and simultaneous execution are different checks: two 8 MiB Receivers
+plus the largest 16 MiB task fit 32 MiB at registration. Holding an additional
+2 MiB Push prevents that task from starting at 34 MiB minus one byte and permits
+it at exactly 34 MiB. The real three-product TTL roster separately requires
+33 MiB because its largest task declares 17 MiB; it rejects one byte less in
+every registration order and with one or ten Namespaces. These assertions are
+not total-process memory bounds. Instrumented observations are test-only builds,
+not the released executable; product and transport guarantees remain separately
+scoped in the evidence record.
 
 ## Health checks for v0.7.0
 
