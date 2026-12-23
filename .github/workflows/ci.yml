@@ -84,12 +84,16 @@ jobs:
           helm package deploy/helm/carabiner -d "$RUNNER_TEMP"
           python3 deploy/helm/check.py "$RUNNER_TEMP"/carabiner-*.tgz
           python3 deploy/helm/check_flint.py "$RUNNER_TEMP"/carabiner-*.tgz
-          echo 'CAR-HA-01 through CAR-HA-04 · Lean audit, 24 package comparisons and Flint bindings passed.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'CAR-HA-01 through CAR-HA-04 · Lean audit, 24 package comparisons, 12 Searchlight mode comparisons and Flint bindings passed.' >> "$GITHUB_STEP_SUMMARY"
 
   chart:
-    name: Install, disrupt and reopen the HA chart on kind
+    name: Install, disrupt and reopen the HA chart on kind (${{ matrix.mode }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [polling, events, disabled]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -100,7 +104,9 @@ jobs:
           cache-dependency-path: '**/go.sum'
       - name: Install pinned Helm and kind
         run: bash deploy/helm/ci-tools.sh kind
-      - name: Exercise the default profile in an isolated cluster
+      - name: Exercise the profile in an isolated cluster
+        env:
+          CARABINER_SMOKE_MODE: ${{ matrix.mode }}
         run: |
           bash deploy/helm/kind-smoke.sh
-          echo 'CAR-HA-03 · mTLS, denial, replica replacement, quorum and retained data passed on kind.' >> "$GITHUB_STEP_SUMMARY"
+          echo "CAR-HA-03 · mTLS, denial, replica replacement, quorum and retained data passed on kind with Searchlight mode $CARABINER_SMOKE_MODE." >> "$GITHUB_STEP_SUMMARY"
