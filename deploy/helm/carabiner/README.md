@@ -2,8 +2,10 @@
 
 Three Hitch Store voters keep their own disks. Two Carabiner replicas serve
 Whistle, Searchlight and Flashlight over one mTLS endpoint. Each runs the
-Whistle delivery and Searchlight maintenance workers. Flashlight has no
-asynchronous indexes in these profiles. No Gateway is needed.
+Whistle delivery and Searchlight maintenance workers. The Flint profile
+also explicitly selects Flashlight TTL work on the same pool, using the
+existing Flashlight coordinator credentials. Flashlight has no asynchronous
+indexes in these profiles. No Gateway is needed.
 
 This chart targets Kubernetes 1.31 or later. Use Helm 4.2.3, working Pod DNS,
 a dynamic ReadWriteOnce StorageClass, and at least three schedulable nodes.
@@ -23,14 +25,14 @@ covers a disposable test, Google CA Service and the separate Flint profile.
 ```sh
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm show values carabiner/carabiner --version 0.3.0
+helm show values carabiner/carabiner --version 0.4.0
 # Empty storage only. The example assumes the release name car and namespace backend.
-helm install car carabiner/carabiner --version 0.3.0 -n backend \
+helm install car carabiner/carabiner --version 0.4.0 -n backend \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
 kubectl -n backend get jobs,pods,pdb,pvc
 kubectl -n backend rollout status deployment/car
 # Retire the one-time initialization Jobs and their read permissions.
-helm upgrade car carabiner/carabiner --version 0.3.0 -n backend \
+helm upgrade car carabiner/carabiner --version 0.4.0 -n backend \
   --set initialize=false --wait --timeout 15m
 ```
 
@@ -75,7 +77,7 @@ check. A storage outage can remove API Pods from service without forcing
 a liveness restart. Services expose only port 8443. Keep the health port
 off external routes and restrict Pod access to trusted networks.
 
-When upgrading from chart 0.2.0, start with the 0.3.0 defaults. Reapply
+When upgrading from chart 0.2.0, start with this chart's defaults. Reapply
 your deployment settings with `initialize=false`. Remove `probeURI` and
 `probe` overrides from the new values file. Use `bootstrap.image` for a
 custom digest-pinned curl image. Only initContainers need it. Update the
@@ -115,6 +117,25 @@ topic. It initializes an empty Flashlight document store. Each Whistle
 topic uses 64 MiB retention with retain-until-ack. Monitor lag and pressure.
 Pin the five images in values.yaml together. A new chart version can reuse
 the same Carabiner image.
+
+Chart 0.4.0 pins Carabiner v0.8.0 and compatible released initializers.
+Upgrade the image and worker settings as one bundle. Start from this
+version's defaults and reapply the saved namespace, mode, identities,
+storage and deployment settings with `initialize=false`. Do not blindly
+carry old image pins with `--reuse-values`: an old image does not implement
+the new worker contract. In the Flint profile the explicit
+`WORKER_FLASHLIGHT_WORKLOADS=ttl`, plural Namespaces and existing Hitch
+credentials keep cleanup running; the generic profile selects no Flashlight
+work. Neither profile enables projection or Flint ticks.
+
+Before upgrading, save `helm get values --all`, `helm get manifest` and
+`helm history`, and identify a compatible revision that has already retired
+initialization. Inspect the new render's image and worker settings together.
+Preserve Store bootstrap policy, disks, incarnation, grants, trust roots and
+Searchlight mode. Roll back only to that initialized revision, restoring
+its paired image and worker settings; never to the first initialization
+revision. After either direction verify readiness and real writes, reads
+and acknowledgments before replacing another replica.
 
 ## Searchlight mode
 

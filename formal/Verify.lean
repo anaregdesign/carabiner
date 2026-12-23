@@ -23,7 +23,7 @@ run_cmd do
       `Chart.duplicateLoss, `Chart.recoveryExample, `Chart.twoLosses, `Chart.colocation,
       `Chart.parse_default, `Chart.parse_exact, `Chart.parse_unknown, `Chart.notifies_iff, `Chart.selected_iff,
       `Chart.disabledOmits, `Chart.pollingUnchanged, `Chart.eventsAdds, `Chart.receiversFit,
-      `Chart.noJobsNoInitializers,
+      `Chart.noJobsNoInitializers, `Chart.profileSelection,
       `Host.parseSubset, `Host.serveRejects, `Host.serveNoWork, `Host.workerNeedsList, `Host.workerNonempty,
       `Host.allWhistle, `Host.allSubset, `Host.allIdle, `Host.rosterOrder, `Host.rosterExact,
       `Host.rosterShortByte, `Host.rosterShortSlot, `Host.startsExact, `Host.rosterNotConcurrent,

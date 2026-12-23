@@ -97,7 +97,7 @@
 {{- end -}}
 
 {{- define "carabiner.coordinator" -}}
-{{- $prefix := upper .product -}}
+{{- $prefix := printf "%s%s" (default "" .prefix) (upper .product) -}}
 - name: {{ $prefix }}_HITCH_MODE
   value: direct
 - name: {{ $prefix }}_HITCH_SEEDS
@@ -129,7 +129,11 @@
 - name: CARABINER_PRODUCTS
   value: {{ include "carabiner.productNames" . }}
 - name: CARABINER_WORKERS
+{{- if $f.enabled }}
+  value: {{ include "carabiner.productNames" . }}
+{{- else }}
   value: {{ ternary "whistle,searchlight" "whistle" $searchlight }}
+{{- end }}
 {{- range $product := splitList "," (include "carabiner.productNames" .) }}
 {{ include "carabiner.coordinator" (dict "root" $ "product" $product) }}
 - name: {{ upper $product }}_TLS_CLIENT_CA_FILE
@@ -158,6 +162,13 @@
 {{- end }}
 - name: FLASHLIGHT_NAMESPACES
   value: {{ list .Values.namespace | mustToJson | quote }}
+{{- if $f.enabled }}
+{{ include "carabiner.coordinator" (dict "root" . "product" "flashlight" "prefix" "WORKER_") }}
+- name: WORKER_FLASHLIGHT_NAMESPACES
+  value: {{ list .Values.namespace | mustToJson | quote }}
+- name: WORKER_FLASHLIGHT_WORKLOADS
+  value: ttl
+{{- end }}
 - name: FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS
   value: {{ list $document | mustToJson | replace "$" "$$" | quote }}
 {{- end -}}

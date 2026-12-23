@@ -166,6 +166,16 @@ def replayTopics (m : Mode) : Nat := if notifies m then 1 else 0
 def initializers (m : Mode) (jobs : Bool) : Nat :=
   if jobs then (if selected m then 2 else 1) else 0
 
+def profileWorkers (m : Mode) (flint : Bool) : List String :=
+  ["whistle"] ++ (if selected m then ["searchlight"] else []) ++
+    (if flint then ["flashlight"] else [])
+
+theorem profileSelection (m : Mode) (flint : Bool) :
+    "whistle" ∈ profileWorkers m flint ∧
+      ("searchlight" ∈ profileWorkers m flint ↔ selected m = true) ∧
+      ("flashlight" ∈ profileWorkers m flint ↔ flint = true) := by
+  cases m <;> cases flint <;> decide
+
 theorem parse_default : parseMode none = some .polling := rfl
 
 theorem parse_exact (s : String) (m : Mode) :

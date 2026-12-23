@@ -12,8 +12,8 @@ flint:
 
 carabiner:
   replicas: 2
-  # v0.7.0
-  image: ghcr.io/anaregdesign/carabiner@sha256:c09dd475a0b49c6d6bc6e3c15336401106da72c05146302622e70d2df4b02ba6
+  # v0.8.0
+  image: ghcr.io/anaregdesign/carabiner@sha256:3662552241547b1e760cc57e517773d18ba5e7689c2853d0a8828e48925957cb
   resources:
     requests: {cpu: 500m, memory: 1536Mi}
 
@@ -38,8 +38,8 @@ bootstrap:
 # Keep the mode chosen at install. Never switch a retained release in place.
 searchlight:
   mode: polling
-  # v0.10.1
-  image: ghcr.io/anaregdesign/searchlight@sha256:e593b917bf25acd3b41c9cb4d669a36c9b11fab7bc3b9327a43b583d31f8a9b8
+  # v0.10.2
+  image: ghcr.io/anaregdesign/searchlight@sha256:fd0bcfbbbc7a75468e049d1b288e9b547afffd46fc19a6cedac688e2ade77f57
 flashlight:
-  # v0.22.0
-  image: ghcr.io/anaregdesign/flashlight@sha256:9897e610ae33fa731e344537a76454955f4049cfd31de195ff5674b0e1a537e2
+  # v0.23.0
+  image: ghcr.io/anaregdesign/flashlight@sha256:335a1ec1c83dbfe0dd41b6916423456eaf46fa446f61dc7ea0bfb3b53349485b

@@ -6,12 +6,12 @@ Run Whistle, Searchlight and Flashlight on one HTTPS origin. Matching clients sh
 
 ## Install the HA Helm chart
 
-[Chart 0.3.0](deploy/helm/carabiner/README.md) runs two Carabiner replicas and three persistent Hitch Stores. Prepare the mTLS Secrets and select the [application or Flint profile](deploy/helm/README.md) before installing on fresh storage.
+[Chart 0.4.0](deploy/helm/carabiner/README.md) runs two Carabiner replicas and three persistent Hitch Stores. Prepare the mTLS Secrets and select the [application or Flint profile](deploy/helm/README.md) before installing on fresh storage.
 
 ~~~sh
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm show values carabiner/carabiner --version 0.3.0
+helm show values carabiner/carabiner --version 0.4.0
 ~~~
 
 ## Try the release
@@ -26,9 +26,9 @@ For a deployment with preprovisioned storage and keys, see the [RPC settings](de
 
 ~~~sh
 docker run --rm --network backend -p 127.0.0.1:8443:8443 -p 127.0.0.1:8081:8081 --env-file deploy/serve.env \
-  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.7.0
+  -v "$PWD/serve-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.8.0
 docker run --rm --network backend -p 127.0.0.1:8082:8081 --env-file deploy/worker.env \
-  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.7.0
+  -v "$PWD/worker-keys:/run/car:ro" ghcr.io/anaregdesign/carabiner:v0.8.0
 ~~~
 
 Provision each index with the Searchlight initialization command before starting replicas. In this example, first configure a one-partition Hitch Topic named `searchlight-maintenance` in `searchlight.flint` for both indexes with publisher and `searchlight-maintain` Group grants. Apply [the product's maintenance policy](https://github.com/anaregdesign/searchlight/blob/server/v0.10.1/docs/maintenance.md) and match its registration on every writer and worker. The cursor key is a shared 32-byte file across serving replicas.

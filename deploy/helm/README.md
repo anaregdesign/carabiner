@@ -25,7 +25,7 @@ kubectl --context "$ctx" create namespace "$ns"
 bash deploy/helm/test-pki.sh "$ctx" "$ns" car "$work/pki"
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm install car carabiner/carabiner --version 0.3.0 --kube-context "$ctx" -n "$ns" \
+helm install car carabiner/carabiner --version 0.4.0 --kube-context "$ctx" -n "$ns" \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
 go build -o "$work/smoke" ./deploy/helm/smoke
 for pod in $(kubectl --context "$ctx" -n "$ns" get pods -l app.kubernetes.io/component=api -o name) pod/car-store-{1..3}-0; do
@@ -34,7 +34,7 @@ done
 for mode in write read deny; do
   bash deploy/helm/probe.sh "$ctx" "$ns" car "$work/pki" "$work/smoke" service/car "$mode" trial001
 done
-helm upgrade car carabiner/carabiner --version 0.3.0 --kube-context "$ctx" -n "$ns" \
+helm upgrade car carabiner/carabiner --version 0.4.0 --kube-context "$ctx" -n "$ns" \
   --set initialize=false --wait --timeout 15m
 kubectl --context "$ctx" -n "$ns" rollout status deployment/car
 ```
@@ -151,7 +151,8 @@ public Service or terminate mTLS at an HTTP proxy.
 
 ## Flint profile
 
-Chart 0.3.0 follows [Flint #82](https://github.com/anaregdesign/flint/issues/82).
+Chart 0.4.0 follows [Flint #82](https://github.com/anaregdesign/flint/issues/82)
+and explicitly selects the released Flashlight TTL worker contract.
 The Flint profile requires a fresh Flashlight Namespace and Whistle Keyspace.
 Provision empty storage and migrate explicitly when changing an existing deployment.
 Chart 0.1.0 used different product manifests.
@@ -182,10 +183,10 @@ only on Flint Server. Flint needs no Hitch private keys.
 ```sh
 helm repo add carabiner https://anaregdesign.github.io/carabiner/charts
 helm repo update carabiner
-helm install car carabiner/carabiner --version 0.3.0 -n backend \
+helm install car carabiner/carabiner --version 0.4.0 -n backend \
   -f deploy/helm/flint.yaml -f private.yaml --set-string flint.workerOrigin="$WORKER_URL" \
   --set initialize=true --wait --wait-for-jobs --timeout 15m
-helm upgrade car carabiner/carabiner --version 0.3.0 -n backend \
+helm upgrade car carabiner/carabiner --version 0.4.0 -n backend \
   -f deploy/helm/flint.yaml -f private.yaml --set-string flint.workerOrigin="$WORKER_URL" \
   --set initialize=false --wait --timeout 15m
 ```
@@ -197,4 +198,8 @@ Each subscription has a private redrive topic and a limit of 65,535 durable
 continuations. No periodic Push is configured. Run the matching Flint initializer
 once for the new issuer, preserve its deployment history and check both index
 probes. Qualify all four deliveries and a cold start before serving users.
-The chart does not install Flint or manage its signing keys.
+The chart does not install Flint or manage its signing keys. Each API replica
+selects TTL work with the `WORKER_` settings and its existing Flashlight
+coordinator grant; it does not depend on serve-only cleanup. Preserve the
+combined image/worker settings on upgrade or rollback, and never reinitialize
+retained storage. See the [paired upgrade procedure](carabiner/README.md#defaults-and-sizing).

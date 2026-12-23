@@ -297,6 +297,21 @@ def check_modes(chart, rows):
     assert render(chart) == render(chart, "--set", "searchlight.mode=polling")
 
 
+def check_profiles(chart, rows):
+    assert len(rows) == 6 and {(r[0], r[1]) for r in rows} == set(product(MODES, ("0", "1")))
+    for mode, flint, workers in rows:
+        flags = ["--set", f"searchlight.mode={mode}"]
+        if flint == "1":
+            flags += ["-f", HERE / "flint.yaml", "--set-string",
+                      "flint.workerOrigin=https://worker-test-000000000000.asia-northeast1.run.app"]
+        resources = render(chart, *flags)
+        env = environment(resources["Deployment"]["ha"]["spec"]["template"]["spec"]["containers"][0])
+        assert env["CARABINER_WORKERS"] == workers, (mode, flint, env)
+        assert ("WORKER_FLASHLIGHT_WORKLOADS" in env) is (flint == "1")
+        if flint == "1":
+            assert env["WORKER_FLASHLIGHT_WORKLOADS"] == "ttl"
+
+
 def main():
     if not __debug__:
         raise RuntimeError("Run with Python assertions enabled")
@@ -311,7 +326,8 @@ def main():
     paths, *cases = output.splitlines()
     assert paths.split() == list(PROBES.values()), "probe paths differ from Lean"
     modes = [line.split()[1:] for line in cases if line.startswith("mode ")]
-    rows = [tuple(map(int, line.split())) for line in cases if not line.startswith("mode ")]
+    profiles = [line.split()[1:] for line in cases if line.startswith("profile ")]
+    rows = [tuple(map(int, line.split())) for line in cases if not line.startswith(("mode ", "profile "))]
     assert all(bit in (0, 1) for row in rows for bit in row[3:5])
     assert [row[:3] for row in rows] == list(product((0, 1, 2, 3, 2147483647, 2147483648), (0, 1), (0, 1)))
     for n, init, upgrade, accepted, jobs, quorum, remaining in rows:
@@ -330,6 +346,7 @@ def main():
             check(render(chart, *flags), n, jobs, quorum, remaining)
 
     check_modes(chart, modes)
+    check_profiles(chart, profiles)
     for setting, reason in [
         ("searchlight.mode=bad", "mode.*one of"), ("searchlight.mode=Events", "mode.*one of"),
         ("searchlight.mode=", "mode.*one of"), ("searchlight.mode=true", "mode.*one of"),
@@ -396,7 +413,7 @@ def main():
         pass
     else:
         raise AssertionError("disabled mode with a cursor key mount escaped detection")
-    print(f"CAR-HA-01..04: {len(rows)} Lean/Helm cases, {len(modes)} Searchlight mode cases, defaults, private Service, 13 rejections and 4 mutations passed")
+    print(f"CAR-HA-01..04: {len(rows)} Lean/Helm cases, {len(modes)} Searchlight mode cases, {len(profiles)} worker profiles, defaults, private Service, 13 rejections and 4 mutations passed")
 
 
 if __name__ == "__main__":

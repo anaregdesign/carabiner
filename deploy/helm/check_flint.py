@@ -28,13 +28,18 @@ def check_profile(resources, namespace, fresh, mode="polling"):
     assert "FLASHLIGHT_TTL_COLLECTIONS" not in env
     assert json.loads(env["FLASHLIGHT_TLS_DOCUMENT_CLIENT_URIS"]) == [DOCUMENT]
     assert json.loads(env["FLASHLIGHT_NAMESPACES"]) == [namespace]
+    assert env["WORKER_FLASHLIGHT_WORKLOADS"] == "ttl"
+    assert env["WORKER_FLASHLIGHT_NAMESPACES"] == env["FLASHLIGHT_NAMESPACES"]
+    for key in ("MODE", "SEEDS", "CA_FILE", "CERT_FILE", "KEY_FILE"):
+        assert env["WORKER_FLASHLIGHT_HITCH_" + key] == env["FLASHLIGHT_HITCH_" + key]
+    assert not [k for k in env if k.startswith("WORKER_FLASHLIGHT_TLS_")]
     assert env["FLASHLIGHT_TLS_CLIENT_CA_FILE"] == "/tls/server/flashlight-ca.pem"
     assert env["WHISTLE_TLS_CLIENT_CA_FILE"] == "/tls/server/whistle-ca.pem"
     assert ("Job" in resources) == fresh
     volume = named(pod["volumes"])["server"]["secret"]
     if mode == "disabled":
         assert not [k for k in env if k.startswith("SEARCHLIGHT_")]
-        assert env["CARABINER_PRODUCTS"] == "whistle,flashlight" and env["CARABINER_WORKERS"] == "whistle"
+        assert env["CARABINER_PRODUCTS"] == env["CARABINER_WORKERS"] == "whistle,flashlight"
         assert "searchlight" not in named(pod["volumes"])
         assert [i["key"] for i in volume["items"]] == ["cert.pem", "key.pem", "flashlight-ca.pem", "whistle-ca.pem"]
         assert ("ha-init-searchlight" in resources.get("Job", {})) is False
@@ -43,7 +48,7 @@ def check_profile(resources, namespace, fresh, mode="polling"):
         index, = json.loads(env["SEARCHLIGHT_INDEXES"])
         assert index["writers"] == ["spiffe://carabiner.local/search"]
         assert index.get("maintenance_events", False) is (mode == "events")
-        assert env["CARABINER_WORKERS"] == "whistle,searchlight"
+        assert env["CARABINER_WORKERS"] == "whistle,searchlight,flashlight"
         assert ("ha-init-searchlight" in resources.get("Job", {})) is fresh
         if fresh:
             searchlight = environment(named(resources["Job"]["ha-init-searchlight"]["spec"]["template"]["spec"]["containers"])["initialize"])
@@ -100,7 +105,20 @@ def main():
     chart = parser.parse_args().chart.resolve()
     profile = ["-f", HERE / "flint.yaml"]
     args = [*profile, "--set-string", "flint.workerOrigin=" + ORIGIN]
-    check_profile(render(chart, *args, "--set", "initialize=true"), "flint", True)
+    fresh = render(chart, *args, "--set", "initialize=true")
+    check_profile(fresh, "flint", True)
+    server, = fresh["Deployment"]["ha"]["spec"]["template"]["spec"]["containers"]
+    for key, wrong in (("WORKER_FLASHLIGHT_WORKLOADS", "projection"),
+                       ("CARABINER_WORKERS", "whistle,searchlight")):
+        setting = next(v for v in server["env"] if v["name"] == key)
+        original = setting["value"]
+        setting["value"] = wrong
+        try:
+            check_profile(fresh, "flint", True)
+        except AssertionError:
+            setting["value"] = original
+        else:
+            raise AssertionError(f"invalid Flint worker {key} escaped detection")
     check_profile(render(chart, *args, "--is-upgrade"), "flint", False)
     check_profile(render(chart, *args, "--set", "namespace=issuer"), "issuer", False)
     render(chart, *profile, rejection="workerOrigin")
@@ -123,7 +141,7 @@ def main():
         ("flint.workerOrigin=" + ORIGIN + ".invalid", "workerOrigin"),
     ]:
         render(chart, *args, "--set-string", setting, rejection=error)
-    print("Flint profile: 13 renders and 9 rejections passed, 2 indexes, 4 Push routes and 3 Searchlight modes checked")
+    print("Flint profile: 13 renders, 9 rejections and 2 worker mutations passed, 2 indexes, 4 Push routes and 3 Searchlight modes checked")
 
 
 if __name__ == "__main__":
