@@ -2,6 +2,21 @@ apiVersion: v1
 entries:
   carabiner:
   - apiVersion: v2
+    appVersion: 0.8.0
+    created: "2026-12-24T00:21:37.406233+09:00"
+    description: Highly available Carabiner with three persistent Hitch Store voters
+    digest: 24b8ea71d039d4e6b218dae03b5bb5d6f3b82f19b26aee744796fc91d78d5683
+    home: https://github.com/anaregdesign/carabiner
+    kubeVersion: '>=1.31.0-0'
+    name: carabiner
+    sources:
+    - https://github.com/anaregdesign/carabiner
+    - https://github.com/anaregdesign/hitch
+    type: application
+    urls:
+    - https://github.com/anaregdesign/carabiner/releases/download/chart/v0.4.0/carabiner-0.4.0.tgz
+    version: 0.4.0
+  - apiVersion: v2
     appVersion: 0.7.0
     created: "2026-12-22T18:42:42.089864+09:00"
     description: Highly available Carabiner with three persistent Hitch Store voters
@@ -46,4 +61,4 @@ entries:
     urls:
     - https://github.com/anaregdesign/carabiner/releases/download/chart/v0.1.0/carabiner-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-22T18:42:42.086846+09:00"
+generated: "2026-12-24T00:21:37.402684+09:00"
