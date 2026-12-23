@@ -9,9 +9,9 @@
 | G02 | product | Whistle for messages, Searchlight for search or Flashlight for documents. | CAR-01, CAR-02, CAR-HA-02 |
 | G03 | replica | A running copy with the same configuration and shared durable state. | CAR-10, CAR-HA-01, CAR-HA-03, CAR-HA-04 |
 | G04 | runtime | A product instance opened by the host. | CAR-04, CAR-08 |
-| G05 | worker | A supervised, cancellable task that processes durable work. | CAR-09 |
+| G05 | worker | A supervised, cancellable task that processes durable work. | CAR-09, CAR-HA-03 |
 | G06 | Keyspace | One Hitch storage name derived by a product. | CAR-03, CAR-10 |
-| G07 | grant | An exact identity permission for a resource and operation. | CAR-05, CAR-HA-02 |
+| G07 | grant | An exact identity permission for a resource and operation. | CAR-05, CAR-HA-02, CAR-HA-03 |
 | G08 | identity | One valid URI subject alternative name on a verified client certificate. | CAR-05, CAR-HA-02 |
 | G09 | probe | An unauthenticated liveness or readiness request on the health listener. | CAR-07, CAR-HA-02 |
 | G10 | readiness | Whether the host can currently accept work under its selected role. | CAR-07, CAR-HA-02 |
@@ -22,13 +22,13 @@
 | G15 | listener | A socket accepting connections for one protocol. | CAR-04, CAR-HA-02 |
 | G16 | deadline | Latest permitted completion time. Equality means expired. | CAR-07, CAR-08 |
 | G17 | scrape | A request for one product's Prometheus metrics. | CAR-05 |
-| G18 | event | A notification to check durable work. | CAR-09 |
+| G18 | event | A notification to check durable work. | CAR-09, CAR-HA-03 |
 | G19 | role | Selection of serving, worker execution or both. | CAR-09, CAR-HA-01 |
 | G20 | index | A Searchlight registration with a local name in a Namespace. | CAR-10 |
 | G21 | host | The process that opens runtimes and owns their lifetime. | CAR-02 |
 | G22 | pool | The bounded capacity shared by one class of calls. | CAR-06 |
 | G23 | discovery | Finding reachable replicas outside the process. | CAR-10 |
-| G26 | trust roots | The certificate authorities accepted by one product. | CAR-05, CAR-HA-02 |
+| G26 | trust roots | The certificate authorities accepted by one product. | CAR-05, CAR-HA-02, CAR-HA-03 |
 | G27 | stream | Responses to one Flashlight WatchChanges request. | CAR-01 |
 | G28 | unary | One request with one response. | CAR-06 |
 | G29 | manifest | Durable product configuration checked on opening storage. | CAR-04, CAR-HA-03 |
@@ -73,7 +73,7 @@
 | G70 | image digest | Immutable reference to the exact container image content. | CAR-HA-04 |
 | G71 | StatefulSet | Kubernetes controller giving a Store Pod a stable name and disk. | CAR-HA-01 |
 | G72 | Deployment | Kubernetes controller replacing Carabiner replicas behind a shared endpoint. | CAR-HA-01 |
-| G73 | cursor key | Shared bytes used by Searchlight on each replica to authenticate a cursor. | CAR-HA-02 |
+| G73 | cursor key | Shared bytes used by Searchlight on each replica to authenticate a cursor. | CAR-HA-02, CAR-HA-03 |
 | G74 | private key | Confidential part of a TLS credential held by one principal. | CAR-HA-02 |
 | G75 | Helm release | One named instance of a chart and its revision history. | CAR-HA-03 |
 | G76 | fresh storage | Empty storage with no existing product data or pending initialization. | CAR-HA-03 |
@@ -131,6 +131,8 @@ Use existing Secrets for TLS keys, the cursor key and the cluster incarnation. K
 
 ### CAR-HA-03
 With other settings valid, the chart renders Searchlight and Flashlight initialization Jobs exactly on an install with `initialize=true`. Reject `initialize=true` on upgrade. Default to `initialize=false` and omit initialization on reuse. Whistle can create its manifest on startup. The operator must verify fresh storage before enabling initialization. An install cannot infer freshness. Never roll back a Helm release to a revision with initialization Jobs. Check authenticated RPCs across replica replacement and Store recovery. Wait for healthy placement before disruption of another node. Verify stored data after reuse.
+
+Select the Searchlight mode as polling, events or disabled. An omitted mode means polling and renders the existing resources. Reject any other value. Events add the same maintenance flag to the initializer, the writer and the worker, with one replay Topic and one Group for maintenance. Disabled omits every Searchlight registration, setting, credential, cursor key, grant, Topic, Job, wait and permission while retaining the shared trust roots. Never change the mode of a release that retains data.
 
 ### CAR-HA-04
 Publish the chart with an independent version and an image digest for every container. Compare Lean decisions with rendered resources at both replica count limits and beyond each limit. Verify anonymous download and installation instructions against the published package.

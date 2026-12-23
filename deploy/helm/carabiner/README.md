@@ -105,6 +105,7 @@ probe credentials, preserve every other file in `R-server-tls`.
 | store.storageClass, store.size | cluster default, 20Gi | Per Store. Plan for WAL, checkpoints and compaction headroom. |
 | store.requireThreeZones | false | Require three zones for Store Pods on supported clusters. |
 | carabiner.resources, store.resources | see values.yaml | Starting requests per container. Measure usage with the intended workloads. |
+| searchlight.mode | polling | `polling` keeps the existing interval maintenance. `events` adds notification maintenance on a replay Topic. `disabled` removes Searchlight. See [Searchlight mode](#searchlight-mode). |
 | gkeInternal | omitted | Optional private GKE TCP Service requiring explicit source ranges. |
 | flint.enabled | false | Dedicated storage and grants for a Flint issuer. |
 
@@ -114,6 +115,35 @@ topic. It initializes an empty Flashlight document store. Each Whistle
 topic uses 64 MiB retention with retain-until-ack. Monitor lag and pressure.
 Pin the five images in values.yaml together. A new chart version can reuse
 the same Carabiner image.
+
+## Searchlight mode
+
+`searchlight.mode` is one of three values. A release that omits it renders
+`polling`, so an existing values file keeps its resources. Any other value
+fails to render. Choose the mode **before** the first install.
+
+| Mode | Registrations and Jobs | Maintenance |
+| --- | --- | --- |
+| `polling` | Searchlight RPC, the maintenance worker and its initializer | Existing interval scan. Nothing else changes. |
+| `events` | The same, `maintenance_events` on the initializer, writer and worker, and the Topic `searchlight-maintenance` in the Keyspace `searchlight.<namespace>` with one partition and the Group `searchlight-maintain` | Each Write publishes a notification. The worker acknowledges it after it settles the index. Lost hints are repaired by reconciliation. |
+| `disabled` | None. No Searchlight settings, credentials, cursor mount, grant, Topic, initialization Job, wait or RBAC rule | None. The shared server and client trust roots remain. |
+
+Use `-f deploy/helm/events.yaml` for the application profile, or
+`-f deploy/helm/flint.yaml -f deploy/helm/events.yaml` for Flint. The overlay
+sets only `searchlight.mode: events`. Events need a Searchlight initializer, a
+writer and a worker that all declare the same `maintenance_events` flag and
+the replay Topic on all three Stores. With `events` the host runs two
+Receivers, Whistle and Searchlight, which fits the default limit of two. A
+third Receiver, such as a managed Flashlight projection, needs an explicit
+limit of three.
+
+Do not switch the mode on a release that holds data. A mode changes the
+registration and Topic policy, and there is no live Topic migration. To move
+a release between modes, install a new release on fresh storage or follow a
+tested export and import. After an upgrade that keeps `polling`, the render
+matches the previous chart. Roll the image and the mode back together to a
+revision with `initialize=false`. Never roll back to an initialization
+revision.
 
 ## Lifecycle
 

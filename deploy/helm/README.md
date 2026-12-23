@@ -53,7 +53,11 @@ Record each PVC, PV, reclaim policy and cloud disk ID. Only in this disposable
 namespace, after checking ownership, remove the namespace and confirm disk
 deletion with the storage provider. A Retain policy needs separate cleanup.
 Delete the private test directory. For local CI, the self-contained alternative
-is `bash deploy/helm/kind-smoke.sh` with Docker and kind 0.33.0.
+is `bash deploy/helm/kind-smoke.sh` with Docker and kind 0.33.0. Set
+`CARABINER_SMOKE_MODE=events` or `disabled` to exercise the other
+[Searchlight modes](carabiner/README.md#searchlight-mode). The default is
+`polling`. In `disabled` the smoke client expects Searchlight calls to return
+not found and skips Searchlight writes.
 
 ## Certificate placement
 
