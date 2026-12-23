@@ -100,6 +100,17 @@ For the current scale tests see [Camp #9](https://github.com/anaregdesign/camp/i
 
 TestSharedBudget uses a synthetic registration per product with one and ten Namespaces, four tasks per product and Namespace. It checks worker, stream, control, queue and byte limits, wakes all tasks again and verifies the idle reservations. This checks scheduling independently of the transport and product-specific costs.
 
+TestScopeQualification samples its live stream footprint after observing the
+durable cursor. A foreground ACK is not a connection barrier: the released Hitch
+SDK joins a lost physical route before planning its replacement. The observation
+therefore requires a positive physical witness within the original case context,
+not an arbitrarily timed snapshot. Logical count must remain one and physical
+count must never exceed nine in these samples; the final witness must have one
+to nine physical readers and one Receiver. Host exit, missing readers until the
+deadline, a late positive sample and either overbound fail. TestStreamFootprint
+exercises these transitions in the default race suite; a single-snapshot mutation
+must fail its rebind case. These samples do not prove continuous connectivity.
+
 The kernel replays Host. The audit rejects missing named claims and nonstandard axioms. Trace.lean enumerates all 64 combinations of starting state, storage health, deadline validity, TLS verification, registration and failure during a check. TestLeanTraces compares readiness and actual HTTP dispatch with those expected outcomes. Declarations.lean checks accepted and rejected product declarations with and without prior owners, including collisions and length boundaries. TestDeclarations exercises the host validator against its output. The fixtures observe real operations independently. The [Namespace contract](namespace.md) adds positive and negative cases for CAR-01, CAR-03, CAR-09 and CAR-10. Camp verifies its scheduling model independently. Product tests cover their own resource budgets. A process budget does not establish fleet capacity or a bound on all open network connections. These comparisons cover the specified inputs and do not prove implementation equivalence for other inputs.
 
 The English normative text is docs/contract.md including its glossary and references to the twelve host rules and four chart rules. The vocabulary classifies names and inflections, fixed identifiers and protocol literals, structural labels and ordinary prose. Prose supplies grammar and descriptions with no independent protocol meanings. The glossary identifies contract-specific meanings. The checker scans the full file and rejects vocabulary drift, missing usage references, duplicated terms and duplicated IDs. Negative tests inject a new word, a variant and duplicate definitions. Human review checks meanings and component boundaries. Setup examples, this evidence record and upstream product specifications have separate scopes.

@@ -185,11 +185,6 @@ func qualify(t *testing.T, namespace string, partitions uint32, id, grace string
 		break
 	}
 	confirmed := time.Since(start)
-	stats := h.pool.Stats()
-	var stacks bytes.Buffer
-	must(pprof.Lookup("goroutine").WriteTo(&stacks, 2))
-	logical := strings.Count(stacks.String(), "github.com/anaregdesign/hitch/sdk.(*SubscriptionSet).runSet(")
-	physical := strings.Count(stacks.String(), "github.com/anaregdesign/hitch/sdk.(*setRoute).start.func3(")
 	owner, epoch, next, _ := inspect()
 	// The product ACK commits disposition before the transport advances
 	// its durable cursor. Observe that second boundary independently.
@@ -204,6 +199,25 @@ func qualify(t *testing.T, namespace string, partitions uint32, id, grace string
 	if owner != id || epoch <= previous || next != want {
 		t.Fatal("unexpected cursor", owner, epoch, next)
 	}
+	reportedTransition := false
+	logical, physical, err := observeStreamFootprint(ctx, done, func() (int, int, error) {
+		var stacks bytes.Buffer
+		err := pprof.Lookup("goroutine").WriteTo(&stacks, 2)
+		text := stacks.String()
+		logical := strings.Count(text, "github.com/anaregdesign/hitch/sdk.(*SubscriptionSet).runSet(")
+		physical := strings.Count(text, "github.com/anaregdesign/hitch/sdk.(*setRoute).start.func3(")
+		if physical == 0 && !reportedTransition {
+			reportedTransition = true
+			for stack := range strings.SplitSeq(text, "\n\n") {
+				if strings.Contains(stack, "github.com/anaregdesign/hitch/sdk.(*SubscriptionSet).runSet(") {
+					t.Logf("post-cursor stream transition: logical=%d physical=%d\n%s", logical, physical, stack)
+				}
+			}
+		}
+		return logical, physical, err
+	})
+	must(err)
+	stats := h.pool.Stats()
 	handoff := time.Now()
 	shutdown()
 	err = <-done

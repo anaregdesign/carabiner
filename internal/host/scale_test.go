@@ -183,3 +183,90 @@ func TestProductHandoff(t *testing.T) {
 		}
 	})
 }
+
+// Lost routes are joined before replacement planning. An ACK is not a
+// connection barrier; require a live witness within the original case deadline.
+func observeStreamFootprint(ctx context.Context, done <-chan error, sample func() (int, int, error)) (int, int, error) {
+	tick := time.NewTicker(25 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		logical, physical, err := sample()
+		if err != nil {
+			return logical, physical, err
+		}
+		if err := ctx.Err(); err != nil {
+			return logical, physical, err
+		}
+		if logical != 1 || physical < 0 || physical > 9 {
+			return logical, physical, fmt.Errorf("unexpected stream usage: logical=%d physical=%d", logical, physical)
+		}
+		if physical != 0 {
+			return logical, physical, nil
+		}
+		select {
+		case <-ctx.Done():
+			return logical, physical, ctx.Err()
+		case err := <-done:
+			return logical, physical, fmt.Errorf("host exited during stream observation: %v", err)
+		case <-tick.C:
+		}
+	}
+}
+
+func TestStreamFootprint(t *testing.T) {
+	for _, q := range []struct {
+		name    string
+		samples [][2]int
+		wantErr bool
+	}{
+		{"rebind", [][2]int{{1, 0}, {1, 0}, {1, 9}}, false},
+		{"physical-overbound", [][2]int{{1, 0}, {1, 10}}, true},
+		{"logical-overbound", [][2]int{{2, 1}}, true},
+		{"missing-logical", [][2]int{{0, 1}}, true},
+	} {
+		t.Run(q.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				at := 0
+				logical, physical, err := observeStreamFootprint(t.Context(), nil, func() (int, int, error) {
+					if at == len(q.samples) {
+						t.Fatal("discarded an invalid stream observation")
+					}
+					s := q.samples[at]
+					at++
+					return s[0], s[1], nil
+				})
+				if (err != nil) != q.wantErr || at != len(q.samples) {
+					t.Fatal(logical, physical, err, at)
+				}
+			})
+		})
+	}
+	t.Run("never-live", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			_, _, err := observeStreamFootprint(ctx, nil, func() (int, int, error) { return 1, 0, nil })
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatal(err)
+			}
+		})
+	})
+	t.Run("late-live", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		_, _, err := observeStreamFootprint(ctx, nil, func() (int, int, error) {
+			cancel()
+			return 1, 1, nil
+		})
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+	})
+	t.Run("host-exit", func(t *testing.T) {
+		done := make(chan error, 1)
+		done <- nil
+		_, _, err := observeStreamFootprint(t.Context(), done, func() (int, int, error) { return 1, 0, nil })
+		if err == nil || !strings.Contains(err.Error(), "host exited") {
+			t.Fatal(err)
+		}
+	})
+}
