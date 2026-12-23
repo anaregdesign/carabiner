@@ -12,8 +12,8 @@ require (
 	github.com/anaregdesign/hitch/sdk v0.18.0
 	github.com/anaregdesign/searchlight/pb v0.2.0
 	github.com/anaregdesign/searchlight/sdks/go v0.4.0
-	github.com/anaregdesign/searchlight/sdks/go/direct v0.9.0
-	github.com/anaregdesign/searchlight/server v0.10.1
+	github.com/anaregdesign/searchlight/sdks/go/direct v0.9.1
+	github.com/anaregdesign/searchlight/server v0.10.2
 	github.com/anaregdesign/whistle/pb v0.7.0
 	github.com/anaregdesign/whistle/sdks/go v0.11.0
 	github.com/anaregdesign/whistle/server v0.17.0

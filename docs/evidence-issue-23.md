@@ -40,7 +40,8 @@ Whistle's released hosting `RegisterWorkers` receives the host's configured Work
 | Imports | `TestProductionImports` | pass |
 | Chart | `helm lint --strict`, `deploy/helm/check.py`, `deploy/helm/check_flint.py` | pass, 24 Lean/Helm cases, 12 Searchlight mode cases, 13 rejections, 4 mutations |
 | kind smoke | `CARABINER_SMOKE_MODE=polling`, `events`, `disabled bash deploy/helm/kind-smoke.sh` | pass for each mode with the v0.7.0 digest. This is not evidence for the new runtime |
-| Nine Stores | `CARABINER_TEST_SUBNET=10.222.171.0/24 bash scripts/scale-host.sh` | pass. `CARABINER_MEASURE=1` has not been run |
+| Nine Stores | `CARABINER_TEST_SUBNET=10.222.171.0/24 bash scripts/scale-host.sh` | pass |
+| Measured nine Stores | `GOTOOLCHAIN=go1.26.11 GOWORK=off CARABINER_TEST_SUBNET=10.222.174.0/24 CARABINER_MEASURE=1 bash scripts/scale-host.sh` | pass at `b306f85` with published Whistle dependencies. The 8192-scope case reported one Receiver, one logical and nine physical streams, 48,593,552 bytes sampled heap peak and 1.595 s shutdown. The 1 ns deadline correctly returned an unconfirmed release; the replacement waited for the live lease. Log SHA-256 `2303f27a5c41f96fd3de1328c352c5b14aa53093c2bfce5a4d4f488d08125ceb` |
 | Real-binary roles | `integration/run.sh shared`, cases `roles-rejected` and `roles-accepted` | pass. 205 rejected Lean rows plus a worker listener rejection exit before any product opens. 7 accepted rows start for real and open and register only the selected products. A role with no selected work registers nothing |
 | Events policy | `integration/run.sh shared`, case `events-policy` | pass. The initializer returns `permission_denied` and the host fails during open without binding |
 
@@ -69,7 +70,36 @@ The first host ACK runs reused Consumer IDs across sequential cases and observed
 
 An unpublished Searchlight Direct fix at commit `fb666902746ded40e35df4dea6b35cc9beead3ff` was separately tested in the host using a temporary modfile replacing Direct only; Server remained v0.10.1. The Linux host executable SHA-256 was `e50940cb945876e12b54c64a089240b7684ea4c71cf567cf4efe0e2440f8548f`; its Direct `receiver.go` matched the candidate commit with SHA-256 `2d5512b98cf2d1f8d92abd82fdd2cbf33a0079f5d80ee323254b228819c2111c`. Two complete host matrix runs passed, including ACK and shutdown (`searchlight-host-candidate-1.log` SHA-256 `de1b6b054e959e4dedeaa4a8430bd784dc0bdba0643991d5a422c5a1295e934f`, and `searchlight-host-candidate-2.log` `e7e824515e040305f9fabf67a14f7e860794a9950a15341084145185a6969b82`). These are bounded candidate results, not evidence that the fix is published or that every transient release failure is resolved. No replacement was added to the repository manifests.
 
+Direct v0.9.1 and Server v0.10.2 are now selected in `go.mod` without replacements. With those published module tags, `go mod tidy -diff` and `go mod verify` passed, and the uninstrumented Linux host at source `b306f85` plus those module changes passed the complete role and polling/events × 1/10 Namespace × 1/2 process host matrix, including native ACK and confirmed shutdown. Binary SHA-256: `60cfff2eb60e35856e8c86755470601bbad26c585f35120248e9e61be303fbf9`; log SHA-256: `153869713752f026a019d4ee1b8fa0b82dada8459c566841421122773a6525cd`. Direct's release and [Server's release workflow](https://github.com/anaregdesign/searchlight/actions/runs/51260600635) succeeded; the Server image digest is `sha256:fd0bcfbbbc7a75468e049d1b288e9b547afffd46fc19a6cedac688e2ade77f57`. These bounded runs do not prove every possible release failure has been eliminated.
+
 At this fixture revision, `helm lint --strict deploy/helm/carabiner`, `python3 deploy/helm/check.py` and `python3 deploy/helm/check_flint.py` passed. The checks include polling/events/disabled fresh, upgrade and reuse renders for the application and Flint profiles, not a live upgrade or a candidate image.
+
+### Instrumented real-process observation
+
+At `b306f85`, a separate test-only source overlay on a verified copy of Direct v0.9.0 and the host recorded actual Searchlight Step and `Maintain` starts/completions, logical Store calls, receiver/watch activity, `InspectMany`, and host pool entry/return. Server remained v0.10.1. A temporary modfile selected the copied source; no module cache or repository manifest was modified for this observation. The Linux executable SHA-256 was `2193ab692fb296a368f597106624a55832f9a08e9f86fb92da4dc76ff789cbc2`. Original file hashes, the overlay and fixture diffs, temporary modfile, analyzer and full records are in this session's `files/searchlight-observation`; `run.log` SHA-256 is `1cc6cc50329b1b3e201ae9bc9a8810fa38ed478141fb4823fef62574afb26802`, and `results.json` SHA-256 is `451abf25832f6c5648ea341daa9ffc98b3dbf0a540d9c9c32bc795842b5bec44`.
+
+The isolated three-Store fixture passed serve-only, product-disabled and unselected-worker roles, and the 1/2 actual worker-process by 1/10 Namespace matrix. No Searchlight Step, maintenance pass, or maintenance-attributed logical read occurred in those role samples, before pool entry, or between pool return and process exit. Startup/foreground logical reads were recorded separately; this is not a claim that startup or probes perform no reads. Each events process held one observed receiver/watch; `InspectMany` was separately recorded. Raw transport and physical streams were not counted. Observer writes and context labels add overhead, and the instrumented binary is not the unmodified released binary.
+
+The following are **wall-clock sample** counts after all workers became ready; they exclude startup passes and cover 30.001–30.016 seconds. Each pass in these idle samples issued one logical BatchGet and one Scan, so each table entry is also the corresponding count for either operation.
+
+| Worker processes | Namespaces | Polling | Events |
+| --- | --- | --- | --- |
+| 1 | 1 | 29 | 1 |
+| 2 | 1 | 58 | 2 |
+| 1 | 10 | 290 | 10 |
+| 2 | 10 | 580 | 20 |
+
+Across each entire process lifetime, including startup, the observed counts were 30 polling versus 2 events passes per target. These wall-clock results are not the owning virtual-clock 31/2 oracle, an ACK test, a fleet or latency claim, or evidence for other products. The check must be repeated with final released dependencies.
+
+The same observer was then rebuilt with the tagged Direct v0.9.1 source and Server v0.10.2. The copied Direct source matched its module-cache contents; the receiver source SHA-256 was `2d5512b98cf2d1f8d92abd82fdd2cbf33a0079f5d80ee323254b228819c2111c`. All role and process-matrix cases passed again, with the same counts as the table in samples of 30.002–30.171 seconds. Executable SHA-256 `e3b6ef7ca2ea4511e1075a68c0abb9d28acfcdd9e68568cfaafd6e8aff84811c`, log `e269bf0b50a9940b46d4696045814ee4b98a682bf417355cd25f7f014bcc3574`, results `d16af980f11b82920bcca2949da9ab5d9f4de96f56710a1539f007d363b0e159`, and overlay diff `ed4b4434c2cf3c79fb81a9d8bc31a5e211981c855ad9a186ceea84ef3e3ce956` are retained in `files/searchlight-observation-published`. The analyzer checks that all tagged Steps and logical Store calls fall between pool entry and return and that every recorded start has a completion. Run the fixture with `GOTOOLCHAIN=go1.26.11 GOWORK=off CHECK_SUBNET=10.222.177.0/24 CARABINER_BINARY="$N/carabiner-observed" CARABINER_TEST_CLIENTS="$N/clients" OBSERVE_ONLY=1 bash integration/run.sh shared` from `$N/carabiner`, where `$N` is that session directory. This is still an instrumented binary and must be repeated at the final full dependency revision.
+
+### Unreleased Flashlight candidate
+
+The host was also prototyped in an isolated workspace against Flashlight source `eb82a8c01ddcaa64b881949ee15ca3caf24194a0`, not a released module. Its source archive SHA-256 is `0f0b228c8cd8416dc15f5f1f94d6e11bd7cfa9adb5cbb7b286d45d3d54a1e8b6`; the candidate host patch SHA-256 is `b6b2f33a9425a5008be1e69d373dbc09167186f107e30e49413038588b31ffb6`. The Linux candidate binary was `9175b48adc153ef0889a27d7cead475426604fd50d27175124b11d75913477d5`. Focused host role, scheduling, capacity and lifecycle tests passed; the isolated three-Store `TestFlashlightCandidate` passed a six-second serve-only TTL observation, worker-only TTL reclamation, and combined TTL plus static projection while foreground RPCs and both other products progressed. Log SHA-256 `599dc60693fe80a7cacc6391ce4b5e0e4753501955b0db500400b8a90fbf530a` and source/fixture patches are in `files/flashlight-eb82`. This does not qualify the publisher, managed projection, full reservation matrix, zero-work operation counts or release.
+
+The owner reports that `eb82a8c` fixes and tests the previously red oversize-subdivision progress path. That revision had a publisher bug requiring a duplicate `WORKER_` output; the owner corrected it in unreleased `bb263d55a6ea93a7a0d478812d55a28633d83c50`. With that exact source, the host fixture passed the same TTL and projection checks and wrote a valid Apply-latency sample with serving output alone. It also rejected publisher output in serve-without-worker, worker-only and conflicting-output configurations before binding. Actual TTL-only registration with the Whistle and Searchlight Receivers accepted exactly 34,603,008 bytes and rejected 34,603,007 bytes, for all six product registration orders and 1/10 Searchlight Namespaces. This is a 33 MiB roster-fit check, not the separate concurrent-reservation boundary.
+
+The `bb263d55` source archive SHA-256 is `9b6b475a571d5728f60526b7bdae727b45ef3c31accc7d144a40adad854aff56`; Linux candidate binary `c3fef6792f8a83bd96c14a700b90ef9017d0f4e99a652dc1550dc0ad0ddd9e8d`; host log `4f62e845130f7b3c696e6cd9fa012506694f8c69c8ac488ce7e1d01b717bccc7`; host patch `d0608df418b38907eab5b474b09f8aadbd98fc0954723a5025bd8ddb908bcb44`; and fixture patch `72bd46eaae33bad58df51636d5ff4038914ac6ed3ea7107dce5a84339ccafa3c`. These are stored in `files/flashlight-bb263`, with a temporary local Go workspace. The publisher, cost and TTL checks must be repeated with released dependencies. Gateway/scale and final integrated CI remain separate release gates.
 
 ## Red by design
 
@@ -83,10 +113,10 @@ Both turn green only after the Flashlight release moves these loops into the poo
 ## Not run or not verified
 
 * `go test -race -count=1 ./...` is red because of the inventory test above. Every other package passes.
-* `bash integration/run.sh both`, `CARABINER_MEASURE=1 bash scripts/scale-host.sh` and a candidate image smoke have not run.
-* Host-level actual maintenance-pass and `BatchGet`/`Scan` counts, zero actual reads/tasks for disabled and unselected work, and separately measured probe, assignment, transport and stream traffic. The owning virtual-clock results and host compaction observations above do not establish these counts.
-* A released Searchlight fix and host verification of its published dependency closure; the intermittent assignment-release failure is not dismissed by passing runs.
-* Flashlight governor refresh Task and the final cost vectors. Provisional costs are TTL 17 MiB, static projection (4 + BatchKeys) MiB plus 256 KiB, managed Receiver 2 MiB. Two 8 MiB Receivers plus the TTL Task already need 33 MiB for the roster.
+* `bash integration/run.sh both` and a candidate image smoke have not run. The measured scale run above must be repeated at the final released dependency revision.
+* Final-revision instrumented Searchlight observation; actual autonomous reads/tasks for other products; and separately measured probe, complete assignment, transport and physical stream traffic. The bounded Searchlight observations above do not establish these counts.
+* Final-revision Searchlight requalification; the intermittent assignment-release failure is not dismissed solely by passing runs.
+* Flashlight's unreleased candidate declares a governor refresh Task (1 Control, 1 MiB) and additional worker costs, but those vectors and their release integration remain unqualified. Two 8 MiB Receivers plus the TTL Task's 17 MiB need 33 MiB for the roster.
 * Flint compatibility with a candidate runtime.
 
 ## Boundaries

@@ -22,10 +22,10 @@ github.com/anaregdesign/searchlight/pb v0.2.0 h1:XVMPGjL0bEZE5fzRvvYdTH+ZTTrqO/P
 github.com/anaregdesign/searchlight/pb v0.2.0/go.mod h1:cXll9RVwGGFLtCo/KlK4EI7sqVVxwMNxEt6+j1E/jVI=
 github.com/anaregdesign/searchlight/sdks/go v0.4.0 h1:ehnMvHktbkBCvoYd1g917xOM2P4aHsQaKflBhj0dCh0=
 github.com/anaregdesign/searchlight/sdks/go v0.4.0/go.mod h1:rKlffCznQVDg6RFZR8mpJSTBQWd6OTGkdCGcmgPytD8=
-github.com/anaregdesign/searchlight/sdks/go/direct v0.9.0 h1:XveTCZYGyxoPLVGkp8UFheuQy5VYluKS3AdgAPNd8aY=
-github.com/anaregdesign/searchlight/sdks/go/direct v0.9.0/go.mod h1:zX6UxUXjJV/E4BYh1XU/aWFJZfWo8RDSDbqLa+lK658=
-github.com/anaregdesign/searchlight/server v0.10.1 h1:/dhyUD+4qTk/59TPjxqueP9CsMbdj9w8xa4ey/44DLc=
-github.com/anaregdesign/searchlight/server v0.10.1/go.mod h1:CTdhcjGTkh8jTxRr2zErnF/5+B2nX0Sa3FHdBYgt/6Q=
+github.com/anaregdesign/searchlight/sdks/go/direct v0.9.1 h1:UAGK7VRdolReZq/PD5AuLNTzRU5H1DU0BHRA8VATAgA=
+github.com/anaregdesign/searchlight/sdks/go/direct v0.9.1/go.mod h1:zX6UxUXjJV/E4BYh1XU/aWFJZfWo8RDSDbqLa+lK658=
+github.com/anaregdesign/searchlight/server v0.10.2 h1:25w1MPPHiMR9SJckIxEPamhBFYWoTso2aLs/SxbbsmU=
+github.com/anaregdesign/searchlight/server v0.10.2/go.mod h1:1esg4aN23Mvww2YoYVLBovDAOIHA7Q+5nT3cVvcNQKU=
 github.com/anaregdesign/whistle/pb v0.7.0 h1:jnpYp1IqXUJUin1bUCnPooHt3SCH8dCrRZdlHFT4kns=
 github.com/anaregdesign/whistle/pb v0.7.0/go.mod h1:9U9M8kXVrMtk6U+8wI/39dVEAhRgHyWE1CU8mRqdGKM=
 github.com/anaregdesign/whistle/sdks/go v0.11.0 h1:Ce5WySobC6fKCnS7c9YsXsPBOUWXAFhkHfvuiAskfu4=

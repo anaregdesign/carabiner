@@ -17,8 +17,8 @@ module flashlight/sdks/go/direct v0.18.0
 module flashlight/server v0.22.0
 module searchlight/pb v0.2.0
 module searchlight/sdks/go v0.4.0
-module searchlight/sdks/go/direct v0.9.0
-module searchlight/server v0.10.1
+module searchlight/sdks/go/direct v0.9.1
+module searchlight/server v0.10.2
 module whistle/pb v0.7.0
 module whistle/sdks/go v0.11.0
 module whistle/sdks/go/direct v0.15.0
