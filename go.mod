@@ -7,8 +7,8 @@ require (
 	github.com/anaregdesign/camp v0.4.0
 	github.com/anaregdesign/flashlight/pb v0.12.0
 	github.com/anaregdesign/flashlight/sdks/go v0.17.0
-	github.com/anaregdesign/flashlight/sdks/go/direct v0.18.0
-	github.com/anaregdesign/flashlight/server v0.22.0
+	github.com/anaregdesign/flashlight/sdks/go/direct v0.19.0
+	github.com/anaregdesign/flashlight/server v0.23.0
 	github.com/anaregdesign/hitch/sdk v0.18.0
 	github.com/anaregdesign/searchlight/pb v0.2.0
 	github.com/anaregdesign/searchlight/sdks/go v0.4.0

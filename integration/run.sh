@@ -121,6 +121,8 @@ done
 test_run='^TestCombined$'
 if [[ ${CARABINER_TEST_CASE:-} = searchlight-host ]]; then
   test_run='^TestCombined$/^searchlight-host$'
+elif [[ ${CARABINER_TEST_CASE:-} = flashlight-workers && $kind = shared ]]; then
+  test_run='^TestCombined$/^flashlight-workers$'
 elif [[ ${CARABINER_TEST_CASE:-} = flashlight-handoff && $kind = shared ]]; then
   test_run='^TestFlashlightHandoff$'
 elif [[ -n ${CARABINER_TEST_CASE:-} ]]; then
@@ -139,6 +141,8 @@ if [[ ${CARABINER_TEST_CASE:-} = flashlight-handoff ]]; then
   :
 elif [[ ${CARABINER_TEST_CASE:-} = searchlight-host ]]; then
   grep -Fq -- '--- PASS: TestCombined/searchlight-host (' "$work/result"
+elif [[ ${CARABINER_TEST_CASE:-} = flashlight-workers ]]; then
+  grep -Fq -- '--- PASS: TestCombined/flashlight-workers (' "$work/result"
 elif [[ "$kind" = both ]]; then
   for caseName in standalone shared switch-back; do grep -Fq -- "--- PASS: TestCombined/$caseName (" "$work/result"; done
 else

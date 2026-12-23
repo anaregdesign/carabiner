@@ -25,6 +25,10 @@ import (
 
 type lookup func(string) (string, bool)
 type closer interface{ Close() error }
+type closeFunc func() error
+
+func (f closeFunc) Close() error { return f() }
+
 type service interface {
 	closer
 	Handler() (string, http.Handler)
@@ -307,40 +311,68 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 			})
 		}
 	case "flashlight":
+		var serving fh.Config
+		var worker fh.WorkersConfig
+		var keys []string
+		var ca string
 		if serve {
 			cfg, e := fh.Load(read)
 			if e != nil {
 				return e
 			}
-			if e = add(cfg.Keyspaces(), cfg.ClientCAFile(), func(ctx context.Context) (instance, error) {
-				r, e := fh.Open(ctx, cfg)
-				if e != nil {
-					return instance{}, e
-				}
-				return instance{resource: r, rpc: r, check: r.Ready}, nil
-			}); e != nil {
-				return e
-			}
+			serving, keys, ca = fh.WithWorkers(cfg, fh.WorkersConfig{}), cfg.Keyspaces(), cfg.ClientCAFile()
 		}
 		if work {
-			worker := read
+			lookup := read
 			if serve {
-				worker = func(k string) (string, bool) { return read("WORKER_" + k) }
+				lookup = func(k string) (string, bool) { return read("WORKER_" + k) }
 			}
-			cfg, e := fh.LoadProjection(worker)
+			cfg, e := fh.LoadWorkers(lookup)
 			if e != nil {
 				return e
 			}
-			return add(cfg.Keyspaces(), "", func(ctx context.Context) (instance, error) {
-				r, e := fh.OpenProjection(ctx, cfg)
+			worker = cfg
+			for _, key := range cfg.Keyspaces() {
+				if !slices.Contains(keys, key) {
+					keys = append(keys, key)
+				}
+			}
+			if serve {
+				serving = fh.WithWorkers(serving, worker)
+			}
+		}
+		return add(keys, ca, func(ctx context.Context) (instance, error) {
+			var rpc *fh.Runtime
+			if serve {
+				r, e := fh.Open(ctx, serving)
 				if e != nil {
 					return instance{}, e
 				}
-				return instance{resource: r, register: func(p *workerpool.Pool, _ int) error {
-					return r.RegisterWorkers(p)
-				}}, nil
-			})
-		}
+				rpc = r
+			}
+			in := instance{}
+			if rpc != nil {
+				in.resource, in.rpc, in.check = rpc, rpc, rpc.Ready
+			}
+			if work {
+				w, e := fh.OpenWorkers(ctx, rpc, worker)
+				if e != nil {
+					if rpc != nil {
+						e = errors.Join(e, rpc.Close())
+					}
+					return instance{}, e
+				}
+				in.resource = closeFunc(func() error {
+					e := w.Close()
+					if rpc != nil {
+						e = errors.Join(e, rpc.Close())
+					}
+					return e
+				})
+				in.register = func(p *workerpool.Pool, _ int) error { return w.RegisterWorkers(p) }
+			}
+			return in, nil
+		})
 	}
 	return nil
 }

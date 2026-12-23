@@ -13,8 +13,8 @@
 # Row: module file function construct count class reason
 module flashlight/pb v0.12.0
 module flashlight/sdks/go v0.17.0
-module flashlight/sdks/go/direct v0.18.0
-module flashlight/server v0.22.0
+module flashlight/sdks/go/direct v0.19.0
+module flashlight/server v0.23.0
 module searchlight/pb v0.2.0
 module searchlight/sdks/go v0.4.0
 module searchlight/sdks/go/direct v0.9.1
@@ -27,16 +27,11 @@ flashlight/sdks/go changes.go ChangeStream.frame time.AfterFunc 1 request client
 flashlight/sdks/go transaction.go waitTransactionRetry time.NewTimer 1 request retry wait inside one caller transaction
 flashlight/sdks/go/direct admission.go admission.handler context.AfterFunc 1 request links one RPC to the runtime lifetime
 flashlight/sdks/go/direct direct.go Runtime.begin context.AfterFunc 1 request links one operation to the runtime lifetime
-flashlight/sdks/go/direct governor/governor.go New go 1 private-loop starts the apply-latency monitor when a latency file is configured
-flashlight/sdks/go/direct governor/signal.go Gate.monitor time.NewTicker 1 private-loop one second file sampling loop outside the pool
+flashlight/sdks/go/direct direct.go Runtime.RegisterSelectedWorkers context.AfterFunc 1 step cancels one step with the runtime lifetime
 flashlight/sdks/go/direct hitchstore/managed.go ManagedProjection.apply context.AfterFunc 1 step cancels one delivery with its step
 flashlight/sdks/go/direct hitchstore/managed.go ManagedProjection.watch go 2 step reader and selection goroutines joined by the managed Receiver step
 flashlight/sdks/go/direct hitchstore/readiness.go Readiness .Go 1 request bounded manifest checks for one readiness probe
 flashlight/sdks/go/direct internal/connectapi/local.go local.WatchChanges go 1 request frames of one in-process Watch call
-flashlight/sdks/go/direct internal/metrics/apply_latency.go Metrics.PublishApplyLatency .Go 1 private-loop publisher goroutine outside the pool
-flashlight/sdks/go/direct internal/metrics/apply_latency.go applyWindow.publish time.NewTicker 1 private-loop periodic sampling of Apply latency
-flashlight/sdks/go/direct ttl.go Runtime.startTTL .Go 1 private-loop TTL collector started by the serving runtime
-flashlight/sdks/go/direct ttl.go Runtime.startTTL time.NewTimer 1 private-loop TTL pass timer owned by the serving runtime
 flashlight/server hosting/projection.go Projection.RegisterWorkers context.AfterFunc 1 step cancels one step with the runtime lifetime
 searchlight/sdks/go/direct maintenance.go Maintenance.register go 1 step quiesce watcher joined by the Receiver step
 searchlight/sdks/go/direct receiver.go Maintenance.startAllocation go 1 step allocation reader joined by the Receiver step

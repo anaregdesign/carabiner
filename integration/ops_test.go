@@ -496,4 +496,7 @@ func TestCombined(t *testing.T) {
 			t.Log("all three standalone servers read the shared host's writes")
 		})
 	}
+	if mode != "standalone" {
+		t.Run("flashlight-workers", flashlightWorkers)
+	}
 }
