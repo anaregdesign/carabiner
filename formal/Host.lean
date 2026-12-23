@@ -416,3 +416,191 @@ theorem freshCheck :
     acquire true false (some 0) = .reject := by decide
 
 end Host
+
+namespace Host
+
+-- CAR-WORK-01. The role and the explicit worker list decide which selected
+-- products run autonomous work. A product named in the list must also be
+-- selected. Only a nonempty result in a worker-capable role creates a pool.
+inductive Name where
+  | whistle | searchlight | flashlight | other
+  deriving DecidableEq, Repr
+
+def parseList (l selected : List Name) : Option (List Name) :=
+  if l = [] ∨ ¬ l.Nodup ∨ ¬ ∀ x ∈ l, x ∈ selected then none else some l
+
+def selectWorkers (r : Role) (e : Option (List Name)) (selected : List Name) : Option (List Name) :=
+  match r, e with
+  | .serve, some _ => none
+  | .serve, none => some []
+  | .worker, none => none
+  | .worker, some l => parseList l selected
+  | .all, some l =>
+      match parseList l selected with
+      | none => none
+      | some w => if Name.whistle ∈ selected ∧ Name.whistle ∉ w then none else some w
+  | .all, none => some (if Name.whistle ∈ selected then [Name.whistle] else [])
+
+def pool (r : Role) (w : List Name) : Bool := r != .serve && !w.isEmpty
+
+theorem parseSubset (l selected w : List Name) (h : parseList l selected = some w) :
+    w ≠ [] ∧ w.Nodup ∧ ∀ x ∈ w, x ∈ selected := by
+  unfold parseList at h
+  split at h
+  · cases h
+  · rename_i c
+    cases h
+    exact ⟨fun e => c (Or.inl e), Classical.byContradiction fun n => c (Or.inr (Or.inl n)),
+      Classical.byContradiction fun n => c (Or.inr (Or.inr n))⟩
+
+theorem serveRejects (l selected : List Name) :
+    selectWorkers .serve (some l) selected = none := rfl
+
+theorem serveNoWork (selected w : List Name) (h : selectWorkers .serve none selected = some w) :
+    w = [] ∧ pool .serve w = false := by
+  simp only [selectWorkers, Option.some.injEq] at h
+  subst h
+  simp [pool]
+
+theorem workerNeedsList (selected : List Name) : selectWorkers .worker none selected = none := rfl
+
+theorem workerNonempty (e : Option (List Name)) (selected w : List Name)
+    (h : selectWorkers .worker e selected = some w) :
+    w ≠ [] ∧ w.Nodup ∧ (∀ x ∈ w, x ∈ selected) ∧ pool .worker w = true := by
+  cases e with
+  | none => simp [selectWorkers] at h
+  | some l =>
+    simp only [selectWorkers] at h
+    have p := parseSubset l selected w h
+    refine ⟨p.1, p.2.1, p.2.2, ?_⟩
+    cases w with
+    | nil => exact absurd rfl p.1
+    | cons a t => simp [pool]
+
+theorem allWhistle (e : Option (List Name)) (selected w : List Name)
+    (h : selectWorkers .all e selected = some w) (s : Name.whistle ∈ selected) :
+    Name.whistle ∈ w := by
+  cases e with
+  | none =>
+    simp only [selectWorkers, s, ite_true, Option.some.injEq] at h
+    subst h
+    simp
+  | some l =>
+    simp only [selectWorkers] at h
+    cases hp : parseList l selected with
+    | none => simp [hp] at h
+    | some v =>
+      simp only [hp] at h
+      by_cases c : Name.whistle ∈ selected ∧ Name.whistle ∉ v
+      · simp [c] at h
+      · simp only [c, ite_false] at h
+        cases h
+        exact Classical.byContradiction fun miss => c ⟨s, miss⟩
+
+theorem allSubset (e : Option (List Name)) (selected w : List Name)
+    (h : selectWorkers .all e selected = some w) : ∀ x ∈ w, x ∈ selected := by
+  cases e with
+  | none =>
+    simp only [selectWorkers] at h
+    by_cases s : Name.whistle ∈ selected
+    · simp only [s, ite_true, Option.some.injEq] at h
+      subst h
+      simp [s]
+    · simp only [s, ite_false, Option.some.injEq] at h
+      subst h
+      simp
+  | some l =>
+    simp only [selectWorkers] at h
+    cases hp : parseList l selected with
+    | none => simp [hp] at h
+    | some v =>
+      simp only [hp] at h
+      by_cases c : Name.whistle ∈ selected ∧ Name.whistle ∉ v
+      · simp [c] at h
+      · simp only [c, ite_false] at h
+        cases h
+        exact (parseSubset l selected _ hp).2.2
+
+theorem allIdle (selected : List Name) (h : Name.whistle ∉ selected) :
+    selectWorkers .all none selected = some [] ∧ pool .all [] = false := by
+  simp [selectWorkers, h, pool]
+
+end Host
+
+namespace Host
+
+-- CAR-WORK-05. Each selected Receiver holds one slot and its own bytes for the
+-- whole run. Whistle and notification-enabled Searchlight add one slot each.
+-- Managed Flashlight projection adds one. Static projection and TTL add none.
+-- The count is independent of the number of Namespaces.
+structure Work where
+  whistle : Bool
+  notified : Bool
+  managed : Bool
+  deriving DecidableEq, Repr
+
+def slots (w : Work) : Nat := w.whistle.toNat + w.notified.toNat + w.managed.toNat
+
+-- Registration needs every Receiver slot, all Receiver bytes and the largest
+-- ordinary Task. The order of registration is irrelevant.
+def roster (limit : Nat) (receivers : List Nat) (largest cap : Nat) : Bool :=
+  decide (receivers.length ≤ limit ∧ (∀ b ∈ receivers, 0 < b) ∧ receivers.sum + largest ≤ cap)
+
+theorem rosterOrder (limit : Nat) (a b : List Nat) (largest cap : Nat) (p : a.Perm b) :
+    roster limit a largest cap = roster limit b largest cap := by
+  unfold roster
+  apply Bool.eq_iff_iff.mpr
+  simp only [decide_eq_true_eq]
+  rw [p.length_eq, p.sum_nat]
+  constructor
+  · rintro ⟨h1, h2, h3⟩
+    exact ⟨h1, fun x hx => h2 x (p.mem_iff.mpr hx), h3⟩
+  · rintro ⟨h1, h2, h3⟩
+    exact ⟨h1, fun x hx => h2 x (p.mem_iff.mp hx), h3⟩
+
+theorem rosterExact (limit : Nat) (l : List Nat) (largest : Nat)
+    (n : l.length ≤ limit) (pos : ∀ b ∈ l, 0 < b) :
+    roster limit l largest (l.sum + largest) = true := by
+  simp only [roster, decide_eq_true_eq]
+  exact ⟨n, pos, Nat.le_refl _⟩
+
+theorem rosterShortByte (limit : Nat) (l : List Nat) (largest : Nat) (h : 0 < l.sum + largest) :
+    roster limit l largest (l.sum + largest - 1) = false := by
+  simp only [roster, decide_eq_false_iff_not, not_and]
+  intro _ _
+  omega
+
+theorem rosterShortSlot (limit : Nat) (l : List Nat) (largest cap : Nat) (h : limit < l.length) :
+    roster limit l largest cap = false := by
+  simp only [roster, decide_eq_false_iff_not, not_and]
+  intro n
+  omega
+
+-- A reserved Receiver and a running Task share capacity at the same time.
+def concurrent (receivers ordinaries : List Nat) : Nat := receivers.sum + ordinaries.sum
+def starts (cap : Nat) (receivers ordinaries : List Nat) : Bool :=
+  decide (concurrent receivers ordinaries ≤ cap)
+
+theorem startsExact (cap : Nat) (r o : List Nat) :
+    starts cap r o = true ↔ concurrent r o ≤ cap := by
+  simp [starts]
+
+-- Two 8 MiB Receivers, one blocked 2 MiB Push and one 16 MiB index Task.
+-- 32 MiB admits the roster but the index waits until 34 MiB is available.
+theorem rosterNotConcurrent :
+    roster 2 [8388608, 8388608] 16777216 33554432 = true ∧
+    concurrent [8388608, 8388608] [2097152, 16777216] = 35651584 ∧
+    starts 35651583 [8388608, 8388608] [2097152, 16777216] = false ∧
+    starts 35651584 [8388608, 8388608] [2097152, 16777216] = true := by decide
+
+theorem slotsBound (w : Work) : slots w ≤ 3 := by
+  cases w with | mk a b c => cases a <;> cases b <;> cases c <;> decide
+
+theorem slotsFit :
+    slots ⟨true, true, false⟩ = 2 ∧ slots ⟨true, true, true⟩ = 3 ∧
+    slots ⟨false, false, false⟩ = 0 := by decide
+
+-- Serving alone and unselected work register no Receiver.
+theorem slotsIdle : slots ⟨false, false, false⟩ = 0 := rfl
+
+end Host

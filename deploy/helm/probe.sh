@@ -48,4 +48,5 @@ if [[ $mode == health ]]; then
   done
   exit 0
 fi
-"$smoke" -addr "127.0.0.1:$port" -server "$release.$ns.svc.cluster.local" -tls "$dir/$identity" -mode "$mode" -id "$id"
+"$smoke" -addr "127.0.0.1:$port" -server "$release.$ns.svc.cluster.local" -tls "$dir/$identity" -mode "$mode" -id "$id" \
+  -searchlight="$([[ ${CARABINER_SMOKE_MODE:-polling} == disabled ]] && echo false || echo true)"

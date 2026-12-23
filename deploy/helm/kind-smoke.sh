@@ -5,6 +5,16 @@ umask 077
 cd "$(dirname "$0")/../.."
 [[ $(docker context inspect --format '{{.Endpoints.docker.Host}}') == unix://* ]]
 [[ -z ${DOCKER_HOST:-} || $DOCKER_HOST == unix://* ]]
+# CARABINER_SMOKE_MODE selects searchlight.mode (polling, events or disabled).
+# Install, upgrade and reuse all keep the same selection. A release never changes mode.
+mode=${CARABINER_SMOKE_MODE:-polling}
+case "$mode" in
+  polling) selection=(--set searchlight.mode=polling) ;;
+  events) selection=(-f deploy/helm/events.yaml) ;;
+  disabled) selection=(--set searchlight.mode=disabled) ;;
+  *) echo "unknown CARABINER_SMOKE_MODE $mode" >&2; exit 2 ;;
+esac
+export CARABINER_SMOKE_MODE=$mode
 export KIND_EXPERIMENTAL_PROVIDER=docker
 unset CA_POOL PRIVATE_DNS HELM_KUBEAPISERVER HELM_KUBECONTEXT HELM_KUBETOKEN
 cluster="carabiner-$(openssl rand -hex 8)"
@@ -91,9 +101,11 @@ assert_initialized() {
       all(.volumes[]; .name != "bootstrap-api") and
       all(.initContainers[]?; .name != "wait-for-initialization")'
 }
-flags=(--wait --wait-for-jobs --timeout 10m)
+flags=(--wait --wait-for-jobs --timeout 10m "${selection[@]}")
+jobs=(job/car-init-flashlight)
+if [[ $mode != disabled ]]; then jobs+=(job/car-init-searchlight); fi
 "${h[@]}" install "$release" "${chart[0]}" "${flags[@]}" --set initialize=true
-"${k[@]}" wait --for=condition=Complete job/car-init-searchlight job/car-init-flashlight --timeout=30s
+"${k[@]}" wait --for=condition=Complete "${jobs[@]}" --timeout=30s
 wait_for_ha
 volumes=$(claims)
 account=$(account_uid)

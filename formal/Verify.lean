@@ -23,7 +23,11 @@ run_cmd do
       `Chart.duplicateLoss, `Chart.recoveryExample, `Chart.twoLosses, `Chart.colocation,
       `Chart.parse_default, `Chart.parse_exact, `Chart.parse_unknown, `Chart.notifies_iff, `Chart.selected_iff,
       `Chart.disabledOmits, `Chart.pollingUnchanged, `Chart.eventsAdds, `Chart.receiversFit,
-      `Chart.noJobsNoInitializers] do
+      `Chart.noJobsNoInitializers,
+      `Host.parseSubset, `Host.serveRejects, `Host.serveNoWork, `Host.workerNeedsList, `Host.workerNonempty,
+      `Host.allWhistle, `Host.allSubset, `Host.allIdle, `Host.rosterOrder, `Host.rosterExact,
+      `Host.rosterShortByte, `Host.rosterShortSlot, `Host.startsExact, `Host.rosterNotConcurrent,
+      `Host.slotsBound, `Host.slotsFit, `Host.slotsIdle] do
     unless (env.find? required).any (·.isTheorem) do
       throwError "Missing theorem {required}"
     let some idx := env.getModuleIdxFor? required | throwError "Missing module for {required}"
@@ -92,3 +96,14 @@ example (s : String) (a : s ≠ "polling") (b : s ≠ "events") (c : s ≠ "disa
 example (m : Chart.Mode) : Chart.notifies m = true ↔ m = .events := Chart.notifies_iff m
 
 example (m : Chart.Mode) : 1 ≤ Chart.receivers m ∧ Chart.receivers m ≤ 2 := Chart.receiversFit m
+
+-- CAR-WORK-01/05. Pin the role matrix and the capacity rules independently of the runners.
+example (l selected : List Host.Name) : Host.selectWorkers .serve (some l) selected = none :=
+  Host.serveRejects l selected
+
+example (selected : List Host.Name) : Host.selectWorkers .worker none selected = none :=
+  Host.workerNeedsList selected
+
+example (limit : Nat) (a b : List Nat) (largest cap : Nat) (p : a.Perm b) :
+    Host.roster limit a largest cap = Host.roster limit b largest cap :=
+  Host.rosterOrder limit a b largest cap p

@@ -63,6 +63,13 @@ func open(ctx context.Context, c config) (*host, error) {
 		if err := phaseError(ctx); err != nil {
 			return nil, errors.Join(err, h.close())
 		}
+		// A serving runtime exposes its scrape handler before it registers work.
+		// A product arms optional sampling only when it was asked for one, so a
+		// worker without an RPC listener never obtains it.
+		var metrics http.Handler
+		if in.rpc != nil {
+			metrics = in.rpc.Metrics()
+		}
 		if in.register != nil {
 			if h.pool == nil {
 				h.pool, e = workerpool.New(c.limits)
@@ -78,7 +85,7 @@ func open(ctx context.Context, c config) (*host, error) {
 			}
 		}
 		if in.rpc != nil {
-			if err := h.mount(p, in.rpc); err != nil {
+			if err := h.mount(p, in.rpc, metrics); err != nil {
 				return nil, errors.Join(err, h.close())
 			}
 		}
@@ -88,7 +95,7 @@ func open(ctx context.Context, c config) (*host, error) {
 	}
 	return h, nil
 }
-func (h *host) mount(p plan, r service) error {
+func (h *host) mount(p plan, r service, metrics http.Handler) error {
 	routes := h.handlers
 	prefix, handler := r.Handler()
 	path := "/" + p.product + "/metrics"
@@ -96,8 +103,8 @@ func (h *host) mount(p plan, r service) error {
 		return errors.New("invalid or duplicate product registration")
 	}
 	routes[prefix] = handler
-	if m := r.Metrics(); m != nil {
-		routes[path] = http.StripPrefix("/"+p.product, m)
+	if metrics != nil {
+		routes[path] = http.StripPrefix("/"+p.product, metrics)
 	}
 	return nil
 }

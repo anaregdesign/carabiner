@@ -66,6 +66,30 @@ func names(raw string, allowed []string) ([]string, error) {
 	}
 	return result, nil
 }
+
+// selectWorkers applies the role matrix. Serve accepts no worker list and runs
+// no work. Worker requires a nonempty subset of the selected products. All
+// defaults to Whistle when it is selected, requires it in an explicit list and
+// otherwise runs nothing. An empty result creates no pool.
+func selectWorkers(mode string, selected []string, raw string, set bool) ([]string, error) {
+	whistle := slices.Contains(selected, "whistle")
+	switch {
+	case mode == "serve" && set:
+		return nil, errors.New("invalid CARABINER_WORKERS")
+	case mode == "serve" || mode == "all" && !set && !whistle:
+		return nil, nil
+	case mode == "all" && !set:
+		return []string{"whistle"}, nil
+	}
+	workers, err := names(raw, selected)
+	if err != nil || !set {
+		return nil, errors.New("invalid CARABINER_WORKERS")
+	}
+	if mode == "all" && whistle && !slices.Contains(workers, "whistle") {
+		return nil, errors.New("all mode requires Whistle workers")
+	}
+	return workers, nil
+}
 func identity(v string) bool {
 	u, e := url.Parse(v)
 	return e == nil && u.IsAbs() && u.Hostname() != "" && u.User == nil && u.String() == v && !strings.ContainsAny(v, "*?#") && !strings.Contains(u.Path, "*")
@@ -121,17 +145,10 @@ func load(env lookup) (config, error) {
 	if !slices.Contains([]string{"serve", "worker", "all"}, mode) {
 		return c, errors.New("invalid CARABINER_MODE")
 	}
-	var workers []string
-	if _, set := env("CARABINER_WORKERS"); set || mode == "worker" {
-		workers, e = names(get("WORKERS", ""), selected)
-		if e != nil || mode == "serve" {
-			return c, errors.New("invalid CARABINER_WORKERS")
-		}
-	} else if mode == "all" && slices.Contains(selected, "whistle") {
-		workers = []string{"whistle"}
-	}
-	if mode == "all" && slices.Contains(selected, "whistle") && !slices.Contains(workers, "whistle") {
-		return c, errors.New("all mode requires Whistle workers")
+	raw, set := env("CARABINER_WORKERS")
+	workers, e := selectWorkers(mode, selected, raw, set)
+	if e != nil {
+		return c, e
 	}
 	c.startup, e = time.ParseDuration(get("STARTUP_TIMEOUT", "60s"))
 	if e != nil || c.startup <= 0 {

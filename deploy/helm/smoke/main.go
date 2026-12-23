@@ -28,6 +28,7 @@ func main() {
 	ns := flag.String("namespace", "app", "product Namespace")
 	id := flag.String("id", "", "unique lowercase alphanumeric run ID")
 	mode := flag.String("mode", "read", "write, read or deny (with the Whistle operator identity)")
+	hosted := flag.Bool("searchlight", true, "false when the release omits Searchlight and must answer 404")
 	flag.Parse()
 	if *server == "" || *dir == "" || !regexp.MustCompile(`^[a-z0-9]+$`).MatchString(*id) ||
 		(*mode != "read" && *mode != "write" && *mode != "deny") || flag.NArg() != 0 {
@@ -36,7 +37,7 @@ func main() {
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	err := run(ctx, "https://"+*addr, *server, *dir, *ns, *id, *mode)
+	err := run(ctx, "https://"+*addr, *server, *dir, *ns, *id, *mode, *hosted)
 	cancel()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -45,7 +46,7 @@ func main() {
 	fmt.Println("PASS", *mode, *id)
 }
 
-func run(ctx context.Context, url, server, dir, ns, id, mode string) error {
+func run(ctx context.Context, url, server, dir, ns, id, mode string, hosted bool) error {
 	cert, err := tls.LoadX509KeyPair(filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem"))
 	if err != nil {
 		return err
@@ -96,20 +97,28 @@ func run(ctx context.Context, url, server, dir, ns, id, mode string) error {
 		return err
 	}
 	const index = "articles"
-	meta, err := search.DescribeIndex(ctx, ns, index)
-	if err != nil {
-		return fmt.Errorf("Searchlight DescribeIndex: %w", err)
+	var meta *searchlight.DescribeIndexResponse
+	if hosted {
+		meta, err = search.DescribeIndex(ctx, ns, index)
+		if err != nil {
+			return fmt.Errorf("Searchlight DescribeIndex: %w", err)
+		}
+	} else if _, err := search.DescribeIndex(ctx, ns, index); connect.CodeOf(err) != connect.CodeUnimplemented {
+		// An omitted product has no registered handler, so dispatch returns 404.
+		return fmt.Errorf("expected an unregistered Searchlight, got %v", err)
 	}
 	if mode == "write" {
 		if _, err := db.Put(ctx, key, fmt.Sprintf(`{"status":%q}`, id), flashlight.Exists(false)); err != nil {
 			return fmt.Errorf("Flashlight Put: %w", err)
 		}
-		item := searchlight.Put(id, 1, &searchlight.Field{Name: "body", Text: id})
-		_, err := search.Write(ctx, &searchlight.WriteRequest{
-			Namespace: ns, Index: index, Epoch: meta.Epoch, Changes: []*searchlight.Change{item},
-		})
-		if err != nil {
-			return fmt.Errorf("Searchlight Write: %w", err)
+		if hosted {
+			item := searchlight.Put(id, 1, &searchlight.Field{Name: "body", Text: id})
+			_, err := search.Write(ctx, &searchlight.WriteRequest{
+				Namespace: ns, Index: index, Epoch: meta.Epoch, Changes: []*searchlight.Change{item},
+			})
+			if err != nil {
+				return fmt.Errorf("Searchlight Write: %w", err)
+			}
 		}
 		if err := deliver(ctx, queue, id); err != nil {
 			return err
@@ -122,13 +131,15 @@ func run(ctx context.Context, url, server, dir, ns, id, mode string) error {
 	if doc.Fields["status"].GetStringValue() != id {
 		return errors.New("Flashlight document mismatch")
 	}
-	result, err := search.Get(ctx, &searchlight.GetRequest{Namespace: ns, Index: index, Epoch: meta.Epoch, Id: id})
-	if err != nil {
-		return fmt.Errorf("Searchlight Get: %w", err)
-	}
-	fields := result.Document.GetPut().GetFields()
-	if result.Document.GetId() != id || len(fields) != 1 || fields[0].Name != "body" || fields[0].Text != id {
-		return errors.New("Searchlight document mismatch")
+	if hosted {
+		result, err := search.Get(ctx, &searchlight.GetRequest{Namespace: ns, Index: index, Epoch: meta.Epoch, Id: id})
+		if err != nil {
+			return fmt.Errorf("Searchlight Get: %w", err)
+		}
+		fields := result.Document.GetPut().GetFields()
+		if result.Document.GetId() != id || len(fields) != 1 || fields[0].Name != "body" || fields[0].Text != id {
+			return errors.New("Searchlight document mismatch")
+		}
 	}
 	if _, err := queue.LookupPublish(ctx, "jobs", id); err != nil {
 		return fmt.Errorf("Whistle LookupPublish: %w", err)
