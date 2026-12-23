@@ -1,0 +1,50 @@
+# CAR-WORK-01 static inventory of autonomous constructs in the product packages
+# linked into the carabiner binary. This is an audit aid, not a runtime proof: it
+# lists goroutines, timers, tickers and deferred callbacks in functions the
+# linker kept (go build -gcflags=all=-l, go tool nm) and requires a reviewed
+# class for each. Runtime zero-work proofs belong to the owning products' tests.
+#
+# Classes:
+#   step         runs inside one Camp worker pool step and is joined by it
+#   request      bounded by one caller, RPC or readiness probe
+#   standalone   entry point of a product's own runtime that the host never calls
+#   private-loop autonomous work outside the host worker pool. The inventory fails.
+#
+# Row: module file function construct count class reason
+module flashlight/pb v0.12.0
+module flashlight/sdks/go v0.17.0
+module flashlight/sdks/go/direct v0.18.0
+module flashlight/server v0.22.0
+module searchlight/pb v0.2.0
+module searchlight/sdks/go v0.4.0
+module searchlight/sdks/go/direct v0.9.0
+module searchlight/server v0.10.1
+module whistle/pb v0.7.0
+module whistle/sdks/go v0.11.0
+module whistle/sdks/go/direct v0.14.0
+module whistle/server v0.16.0
+flashlight/sdks/go changes.go ChangeStream.frame time.AfterFunc 1 request client handshake deadline of one caller Watch
+flashlight/sdks/go transaction.go waitTransactionRetry time.NewTimer 1 request retry wait inside one caller transaction
+flashlight/sdks/go/direct admission.go admission.handler context.AfterFunc 1 request links one RPC to the runtime lifetime
+flashlight/sdks/go/direct direct.go Runtime.begin context.AfterFunc 1 request links one operation to the runtime lifetime
+flashlight/sdks/go/direct governor/governor.go New go 1 private-loop starts the apply-latency monitor when a latency file is configured
+flashlight/sdks/go/direct governor/signal.go Gate.monitor time.NewTicker 1 private-loop one second file sampling loop outside the pool
+flashlight/sdks/go/direct hitchstore/managed.go ManagedProjection.apply context.AfterFunc 1 step cancels one delivery with its step
+flashlight/sdks/go/direct hitchstore/managed.go ManagedProjection.watch go 2 step reader and selection goroutines joined by the managed Receiver step
+flashlight/sdks/go/direct hitchstore/readiness.go Readiness .Go 1 request bounded manifest checks for one readiness probe
+flashlight/sdks/go/direct internal/connectapi/local.go local.WatchChanges go 1 request frames of one in-process Watch call
+flashlight/sdks/go/direct internal/metrics/apply_latency.go Metrics.PublishApplyLatency .Go 1 private-loop publisher goroutine outside the pool
+flashlight/sdks/go/direct internal/metrics/apply_latency.go applyWindow.publish time.NewTicker 1 private-loop periodic sampling of Apply latency
+flashlight/sdks/go/direct ttl.go Runtime.startTTL .Go 1 private-loop TTL collector started by the serving runtime
+flashlight/sdks/go/direct ttl.go Runtime.startTTL time.NewTimer 1 private-loop TTL pass timer owned by the serving runtime
+flashlight/server hosting/projection.go Projection.RegisterWorkers context.AfterFunc 1 step cancels one step with the runtime lifetime
+searchlight/sdks/go/direct maintenance.go Maintenance.register go 1 step quiesce watcher joined by the Receiver step
+searchlight/sdks/go/direct receiver.go Maintenance.startAllocation go 1 step allocation reader joined by the Receiver step
+searchlight/sdks/go/direct receiver.go Maintenance.watch go 1 step assignment watcher joined by the Receiver step
+whistle/sdks/go/direct internal/broker/receiver.go receiver.run go 2 step quiesce and roster watchers joined by the Receiver step
+whistle/sdks/go/direct internal/broker/receiver.go receiver.runSelection go 1 step selection reader joined by the Receiver step
+whistle/sdks/go/direct internal/connectapi/api.go call context.AfterFunc 1 request links one RPC to the runtime lifetime
+whistle/sdks/go/direct runtime.go Runtime.register context.AfterFunc 1 step cancels one step with the runtime lifetime
+whistle/sdks/go/direct runtime.go Runtime.runDedicated go 1 standalone dedicated pool of the Direct runtime Run entry point, never called by the host
+whistle/server hosting/runtime.go Runtime.probe context.AfterFunc 1 request bounds one readiness probe
+whistle/server hosting/runtime.go Runtime.protect context.AfterFunc 1 request bounds one Pull request

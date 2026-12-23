@@ -33,13 +33,16 @@ func checkDocumentTTL(t *testing.T, h target) {
 	future := time.Now().UTC().Add(time.Hour).Truncate(time.Microsecond)
 	_, err := client.Apply(ctx, put("past", time.UnixMicro(1).UTC()), put("future", future), put("ordinary", time.Time{}))
 	check(t, err)
-	for {
-		_, err = client.Get(ctx, key("past"))
-		if connect.CodeOf(err) == connect.CodeNotFound {
-			break
+	// The Worker also reclaims the record a serving process left untouched.
+	for _, id := range []string{"past", expiredByServe} {
+		for {
+			_, err = client.Get(ctx, key(id))
+			if connect.CodeOf(err) == connect.CodeNotFound {
+				break
+			}
+			check(t, err)
+			time.Sleep(100 * time.Millisecond)
 		}
-		check(t, err)
-		time.Sleep(100 * time.Millisecond)
 	}
 	kept, err := client.Get(ctx, key("future"))
 	check(t, err)

@@ -440,6 +440,9 @@ func TestCombined(t *testing.T) {
 			t.FailNow()
 		}
 	}
+	if !t.Run("serve-no-work", serveRunsNoWork) {
+		t.FailNow()
+	}
 	var offset uint64
 	for _, v := range []struct {
 		name  string
