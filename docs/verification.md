@@ -106,8 +106,9 @@ SDK joins a lost physical route before planning its replacement. The observation
 therefore requires a positive physical witness within the original case context,
 not an arbitrarily timed snapshot. Logical count must remain one and physical
 count must never exceed nine in these samples; the final witness must have one
-to nine physical readers and one Receiver. Host exit, missing readers until the
-deadline, a late positive sample and either overbound fail. TestStreamFootprint
+to nine physical readers and one Receiver. Host exit, including an apparently
+live stale sample, missing readers until the deadline, a late positive sample
+and either overbound fail. TestStreamFootprint
 exercises these transitions in the default race suite; a single-snapshot mutation
 must fail its rebind case. These samples do not prove continuous connectivity.
 

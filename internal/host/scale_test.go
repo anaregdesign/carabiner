@@ -200,6 +200,11 @@ func observeStreamFootprint(ctx context.Context, done <-chan error, sample func(
 		if logical != 1 || physical < 0 || physical > 9 {
 			return logical, physical, fmt.Errorf("unexpected stream usage: logical=%d physical=%d", logical, physical)
 		}
+		select {
+		case err := <-done:
+			return logical, physical, fmt.Errorf("host exited during stream observation: %v", err)
+		default:
+		}
 		if physical != 0 {
 			return logical, physical, nil
 		}
@@ -262,11 +267,19 @@ func TestStreamFootprint(t *testing.T) {
 		}
 	})
 	t.Run("host-exit", func(t *testing.T) {
-		done := make(chan error, 1)
-		done <- nil
-		_, _, err := observeStreamFootprint(t.Context(), done, func() (int, int, error) { return 1, 0, nil })
-		if err == nil || !strings.Contains(err.Error(), "host exited") {
-			t.Fatal(err)
+		for _, physical := range []int{0, 1} {
+			for _, closed := range []bool{false, true} {
+				done := make(chan error, 1)
+				if closed {
+					close(done)
+				} else {
+					done <- nil
+				}
+				_, _, err := observeStreamFootprint(t.Context(), done, func() (int, int, error) { return 1, physical, nil })
+				if err == nil || !strings.Contains(err.Error(), "host exited") {
+					t.Fatal(physical, closed, err)
+				}
+			}
 		}
 	})
 }
