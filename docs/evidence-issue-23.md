@@ -1,8 +1,8 @@
 # Evidence for Issue 23 (interim)
 
-[Issue 23](https://github.com/anaregdesign/carabiner/issues/23) is **open**. This record states what ran at each revision. It is not a release record. Nothing below is pushed, tagged, published or released. Update it at the final revision.
+[Issue 23](https://github.com/anaregdesign/carabiner/issues/23) is **open**. This record states what ran at each revision. The runtime is locally integrated and qualified against released modules; Carabiner main CI, image publication, the compatible Chart, public-package checks and downstream public-image repetition are still release gates. Historical sections retain earlier failures rather than erasing them.
 
-Toolchains: Go 1.26.11 (`GOTOOLCHAIN=go1.26.11 GOWORK=off`), Lean 4.36.0, Camp v0.4.0, Helm 4.2.3, kind 0.33.0. Baseline: main `2d202dfad6541c4704fad5906f777235d8ba618f` (v0.7.0 code, chart 0.3.0). Current product modules: flashlight server v0.22.0 and direct v0.18.0, whistle server v0.17.0 and direct v0.15.0, searchlight server v0.10.2 and direct v0.9.1, hitch sdk v0.18.0.
+Toolchains: Go 1.26.11 (`GOTOOLCHAIN=go1.26.11 GOWORK=off`), Lean 4.36.0, Camp v0.4.0, Helm 4.2.3, kind 0.33.0. Baseline: main `2d202dfad6541c4704fad5906f777235d8ba618f` (v0.7.0 code, chart 0.3.0). Current product modules: flashlight server v0.23.0 and direct v0.19.0, whistle server v0.17.0 and direct v0.15.0, searchlight server v0.10.2 and direct v0.9.1, hitch sdk v0.18.0. There are no module replacements.
 
 Code revisions below are local to `piroyoung-carabiner-worker-integration`.
 
@@ -13,9 +13,56 @@ At local revision `3f57ac44e0764b07a969964c8e0f5809474b4ff9`, `GOTOOLCHAIN=go1.2
 | Stage | State |
 | --- | --- |
 | Locally implemented | CAR-WORK-04 chart modes, CAR-WORK-01/05 host role matrix, capacity tests and Lean model |
-| Integrated | Whistle server v0.17.0 and direct v0.15.0 are pinned locally; Flashlight CAR-WORK-02 remains pending |
-| Released | Nothing. No image tag, chart tag or digest |
-| Publicly verified | Nothing |
+| Integrated | All three products' released hosting APIs are pinned; Flashlight Workers integration is `6e72b3cfe678202edb6441939d05260ba7be4e2e` |
+| Released | Upstream modules are published. No new Carabiner image or Chart release yet |
+| Publicly verified | Upstream tagged module consumers and image publication; Carabiner publication remains pending |
+
+## Released-module qualification
+
+The final production Go source was committed in `6e72b3cfe678202edb6441939d05260ba7be4e2e`. Commit `0b2827844d5d993b896f5942f156461f32394555` explicitly selects `ttl,projection` in the combined acceptance fixture, including its `WORKER_` settings. Commit `af2544ecff07d1e233faffc276e23ea287ced6f2` completes the normative worker matrix and comparison map. Neither changes the production runtime from `6e72b3c`.
+
+Flashlight [Direct v0.19.0](https://github.com/anaregdesign/flashlight/releases/tag/sdks/go/direct/v0.19.0) and [Server v0.23.0](https://github.com/anaregdesign/flashlight/releases/tag/server/v0.23.0) are published at `bb263d55a6ea93a7a0d478812d55a28633d83c50`. Release workflows [51269228207](https://github.com/anaregdesign/flashlight/actions/runs/51269228207) and [51270208954](https://github.com/anaregdesign/flashlight/actions/runs/51270208954) succeeded. The Server image is `ghcr.io/anaregdesign/flashlight@sha256:335a1ec1c83dbfe0dd41b6916423456eaf46fa446f61dc7ea0bfb3b53349485b`; the coordinator independently verified the anonymous `v0.23.0` index and both Linux architectures. An earlier unprefixed tag lookup was a wrong reference, not evidence that the published image was inaccessible.
+
+All commands below use the fixed Go environment above. Logs are retained under the task session's `files` directory. The compiled runtime and dependency closure are the same across these runs; fixture-only observer changes are described separately.
+
+| Gate | Actual command / cases | Result and log SHA-256 |
+| --- | --- | --- |
+| Modules and full race suite | `go mod tidy -diff`, `go mod verify`, `go vet ./...`, `go test -race -count=1 ./...` | pass, including the formerly red autonomous inventory, no skips/exclusions; `released-final-race.log` `461f7483715c354f4a75adc5114567133cc271e68886307277cd3465c97ca99c` |
+| Formal and vocabulary | `bash scripts/verify.sh` | pass; 78 terms, 878 spellings, 2508 occurrences in all 16 rules; 2 modules, 294 checked theorem declarations; generated role, capacity, startup and Chart comparisons pass |
+| Real standalone/shared image-equivalent runtime | `CHECK_SUBNET=10.222.168.0/28 CARABINER_TEST_CLIENTS="$CLIENTS" bash integration/run.sh both` | pass: standalone/shared/switch-back, real roles, policy denial, no serve work, native ACK, TTL, projection, publisher, twelve roster orders and managed Receiver limit; `released-integration-both-explicit-workloads.log` `4a90c58157aaa35ec007408aed374eb28b0e373fbdbda1b96a9ac89779afd03e` |
+| Released static lease | `CARABINER_TEST_CASE=flashlight-handoff CHECK_SUBNET=10.222.170.0/28 CARABINER_TEST_CLIENTS="$CLIENTS" bash integration/run.sh shared` | pass with the same replacement process before/after expiry; `released-lease-handoff.log` `c181264664661897bd92c7f1b896e61be7a62961fef8225f1af211c252063ab3` |
+| Nine Stores | `CARABINER_TEST_SUBNET=10.222.171.0/28 bash scripts/scale-host.sh` | pass; 82 healthy RPCs during leader move; `released-scale.log` `82507bcd3dbba724d45959153d0f04144b8662bfb0d1802a7fe5c671d413edb2` |
+| Measured nine Stores | `CARABINER_MEASURE=1 CARABINER_TEST_SUBNET=10.222.176.0/28 bash scripts/scale-host.sh` | pass; 8192 scopes: 8194 registrations, one Receiver, one logical/nine physical streams, 44,774,528 sampled heap bytes, 5.364 s shutdown; `released-scale-measured.log` `32fd3e8ad6c6bbd454ff177b8e27dc989fdbc304de4ba12998004fdee3a3f66a` |
+| Chart static checks | `helm lint --strict deploy/helm/carabiner`, `python3 deploy/helm/check.py`, `python3 deploy/helm/check_flint.py` | pass; 24 Lean/Helm cases, 12 Searchlight mode cases, 13 generic rejections/four mutations; 13 Flint renders/nine rejections |
+| Preimage events lifecycle | `CARABINER_SMOKE_MODE=events bash deploy/helm/kind-smoke.sh` | pass on four isolated kind nodes, including install/upgrade/disruption/reuse; still uses old image pins, not evidence for the new runtime; `released-kind-events-preimage.log` `f1bd6a8ad6e42b5ffd3b3c3d14c0ecc1cb3ee225ee11b9f890c9390c40c74be6` |
+
+The first final-module `both` run failed the existing TTL assertion because its fixture had omitted TTL from the explicit workload selection. The published default is projection, so this was corrected in the fixture, not by changing the default or extending a timeout. The original `released-integration-both.log` is retained. The successful full repetition above includes the original TTL controls and assertions.
+
+The static-lease run inspected deadline `1798036348323` ms. Before expiry the prior observer retained owner/epoch 1/cursor 0 and Count was 0 at `1798036347847` ms. The same projector later returned Count 1 at `1798036350618` ms, owner `projector`, epoch 2, cursor 1. This is measured eventual progress, not an assertion that network completion occurs at wall-clock equality. The earlier red 12-second assertion and the authoritative deadline model remain recorded below.
+
+### Final actual-operation observations
+
+Test-only builds use `go mod vendor` in an isolated snapshot of the final source and Go's source overlay facility, **without module replacements or module-cache edits**. Nineteen original host/Camp/product files were byte-compared with the genuine released sources before overlaying. Go rejects overlays inside GOMODCACHE; that failed build attempt did not change it. The source manifest SHA-256 is `f2439a30aa6c5839e6aefadf6738e4ce4aeb568b1f98ef7b0cf0eaed29ca0d84`. Observers add context labels and logging overhead; they are not the release executable.
+
+The final Searchlight role and 1/2-process by 1/10-Namespace matrix passed. In 30.001–30.017-second post-readiness samples, per-process polling passes were 29/290 for one/ten Namespaces versus events 1/10. Each idle pass made one actual logical BatchGet and one Scan. Negative-role samples had none; all tagged Steps and reads lay between pool entry and return, with matching completions. This independently reproduces the earlier table, not the owning virtual-clock startup-inclusive 31/2 oracle. The first final repetition passed the fixture but lacked launch metadata required by the unchanged analyzer; it was repeated with the original metadata lines, rather than weakening that analyzer. Successful log `released-observation/searchlight-launch-metadata.log` SHA-256 `d5db642c0f662ef4c363f3b1de347e1dedd0538d8f0f6e66fdb80b466337046b`; results `48864460b44dff3e4b1bc8072a317ece7b3356dad76ccacbb6168a8160c3edc0`.
+
+Whistle's final real-process matrix passed the same process/Namespace dimensions, bounded negative roles and actual sampler. Each worker-only process made 32/320 real sweep-prefix calls during its 17-second sample. All untagged startup reads preceded host-open completion; tagged operations stayed within the pool lifetime. The separate tick observation made no serve attempts and four worker attempts/four confirmed publications, all in-pool. An initial tick-only run had not initialized/waited for the disposable cluster's routes and failed startup with `Topic partition owner unavailable`; running the normal fixture initialization resolved it without host retry logic. Matrix log SHA-256 `8d1c8f10e61993e158ce55fe239e9a730185d87da9d4b4d2dc9ca059c8774182`, results `0d04a3d84e1c21832068173fbdd2cf9cd638f9d1372b51d3d58fee84fc555bc9`; successful tick log `f7f5a758161cf23a971e49657b4c60cc8dff85ad598f199b60f8f5d1dccc4ae8`.
+
+Flashlight's final TTL process matrix and actual projection/publisher/feedback suite passed. The latter checked 23 launched processes: no tagged autonomous operations in serve/disabled/unselected roles; selected TTL scans and BatchGetKeys; projection receive/reconciliation; exactly one publisher write; initial synchronous file Stat/Open/Read before pool entry; and a later demand-driven file refresh plus successful projection inside the pool. Starts/completions match and tagged work does not escape pool entry/return. Operation log SHA-256 `7cd98fa80e2f98df424cd63134789c91e7de1b5f3ed0a14dc9df8cce16fac8bd`, results `2013fedc1910c672dae44cecf0ef8cbff3a71db68d36f163b89224215696ee46`; TTL matrix log `7d77961e68a60efbb540657997d4a9850ef9f89255aa22f0a8dd7dd33905a03d`, results `5506cd99432a40fbd51e2cabac3fef9b30f4c816a132032ec5865cfde390f108`.
+
+### Transport, assignments, health requests and idle streams
+
+A separate test-only overlay wraps the released Hitch SDK's HTTP transport and response-body lifetime and the host health listener. It does not record bodies or credentials. The events/ten-Namespace/two-worker fixture first confirms all initial native ACKs, then observes 30.001930917 seconds without writes, then requires another Write-to-native-ACK in every Namespace. All checks passed. Each worker retained the **same one assignment-watch and one SubscribeMany HTTP response** throughout that sample: no stream open or close within it. One worker had three subscription opens over its entire lifetime due to startup rebinding; this is not misreported as one lifetime open.
+
+During that settled sample each worker made ten raw Store BatchGet requests, ten Scan requests and one separate placement LookupShard; the serving process made none. No assignment Inspect/ACK/release requests or health-listener requests occurred in the sample. Over the whole run, each process received three readiness and two liveness requests plus two deliberate invalid health paths; those are not maintenance reads or foreground product RPCs. Assignment watches, inspection, ACK and release counts are retained separately in the JSON. Every started transport request returned headers, all successful bodies were closed, and no transport-header errors were observed. HTTP-200 Connect application status, HTTP/2 control frames, Store-to-Store replication and general network fault behavior are not inferred from these counts.
+
+Log `released-observation/transport-settled.log` SHA-256 `e3e2cbf731be220b3dba8c1e1ad359b50b8da8ea8ab884c770a710bfe565dac6`; classified results `add7a46f7e0d4dc0d3c68681167ae6a26ea92f8f7f7c0b9fa6c3ec43abcf5646`. The earlier pre-settlement sample is retained separately and is not called a settled idle sample.
+
+### Downstream candidate and remaining release boundary
+
+The coordinator reports Flint commit `1646e9b0ff86d68a286fac1a0d530b2a835956d0` passed both isolated TTL and full Compose smoke without skips using local `carabiner-issue23:6e72b3c`, image ID `sha256:2ac796d0ed07ba55bb82d78f2564af3b61b9343e4492bd8730d309eced18a9ac`, and the released v0.23.0 initializer digest above. The Dockerfile fixes Go and disables VCS stamping; later fixture/spec changes do not change its copied runtime inputs. This is owning downstream evidence for an arm64 local candidate, not a public image or a multiarch Carabiner release.
+
+**L0–L4 scope:** ordinary positive/negative runtime cases, exact byte/slot/deadline boundaries, lifecycle/selection invariants, generated Lean-vs-Go/Helm comparisons, and the bounded failure/recovery/lease observations above have executable evidence. Lean proves its abstract predicates, not Go/network equivalence. Product-owned failure and ACK boundary fixtures retain the separate source and assumptions described below. Final main CI, the public Carabiner digest, compatible Chart pin/TTL wiring, published-package lifecycle and public-image Flint repetition remain pending; do not close the Issue on this local qualification alone.
 
 ## Whistle integration following `0bdb940`
 
@@ -137,16 +184,16 @@ The first attempt's serve and sample probes incorrectly used a Searchlight certi
 
 A separate tick-enabled fixture added an observer around the real periodic tick Publish. With the same one-second tick configuration, the serve process made no tick attempt in three seconds; the worker process made four confirmed publications, each between pool entry and return. This is not a Flint tick configuration, a tick latency guarantee, or a retry/failure test. The first fixture did not compile; the next failed because the Store was not yet ready and because it reused listener settings for the worker. After fixing the fixture, it passed. Failed log hashes are `b19c3b88b16fbb78c00adfa6051399d264bbeee2d96aa82b63257feef02aceef` and `01a04331e402c35bb9c4e5396b0141d8655a0be697768d0d2f0dc1460622ab37`; passing log `097abd4b38fde59d425a90aaf3ad7b565f2e576813d6660dc5d01c7989df37bb`; binary `7bf240a56af146e45aa22dafaba36f743e6cfe3e64948de69a6bcd51213d9ee8`; additional overlay patch `72d06b02fd52d28776ec795716af3536c5b8a514d8665010c3ad2fff59b6da25`; fixture patch `1cbd2042a04e448ecefa62d5e1b98637ac72ae4b643388de9efb2f78c594aefa`; analyzer `942d43e276314f85604ea2b099a7acd876c42634b4b4b169c8b50da65d0c1891`; results `3db88a587fa4e7217f5cd0a4cebbd1b9af27a2a0b56ccbe8243ede3c599e9457`; test `3ce71717aa5d09f1ef822b1e690a5b9c458172bc46b5b157077c3eb6b2741b47`.
 
-## Red by design
+## Historical red fixtures (resolved above)
 
 | Check | Reason |
 | --- | --- |
 | `TestAutonomousInventory` | Reports six Flashlight sites outside the worker pool: `governor.New`, `Gate.monitor`, `PublishApplyLatency`, `applyWindow.publish` and the `startTTL` goroutine and timer. A static audit cannot prove that nothing runs |
 | `integration/run.sh shared`, case `serve-no-work` | A serve replica reclaims an expired Document |
 
-Both turn green only after the Flashlight release moves these loops into the pool.
+These were real failures at the earlier dependency revision. Both are green in the released-module full suite above.
 
-## Not run or not verified
+## Earlier unverified list (superseded by the released-module qualification above)
 
 * `go test -race -count=1 ./...` is red because of the inventory test above. Every other package passes.
 * `bash integration/run.sh both` has not run on the final released dependency revision, and a candidate image smoke has not run. The measured scale run above must be repeated at the final released dependency revision.
@@ -157,4 +204,4 @@ Both turn green only after the Flashlight release moves these loops into the poo
 
 ## Boundaries
 
-**Proven** by Lean: role selection, Receiver slot count, roster fit and the concurrent byte boundary, chart mode selection and omissions. **Tested** by the rows above. **Assumed**: product Steps terminate and observe cancellation, Camp schedules fairly. **Unverified**: everything in the previous section.
+**Proven** by Lean: role selection, Receiver slot count, roster fit and the concurrent byte boundary, chart mode selection and omissions. **Tested** by the revision-specific rows above. **Assumed**: product Steps terminate and observe cancellation, Camp schedules fairly, and authoritative Store time and quorum fence leases. **Unverified**: release gates explicitly marked pending, arbitrary faults, production load and transport behavior outside the observed fixtures.
