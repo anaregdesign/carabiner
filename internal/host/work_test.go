@@ -101,6 +101,113 @@ func TestWorkerSelection(t *testing.T) {
 	}
 }
 
+// CAR-WORK-01. Count every product call and Task step across a virtual hour.
+// A serving role, an unselected product, an unstarted pool and a joined pool
+// run nothing. Each selected Worker runs its registered step once, and once
+// more per wake while the pool is live.
+func TestNoWorkOutsideSelection(t *testing.T) {
+	for _, row := range rows(t, "roles.txt", "", 252) {
+		role, token, selected, accepted, workers := row[0], row[1], csv(row[2]), row[3] == "1", csv(row[4])
+		if !accepted {
+			continue
+		}
+		raw, set := token, true
+		switch token {
+		case "unset":
+			raw, set = "", false
+		case "empty":
+			raw = ""
+		}
+		synctest.Test(t, func(t *testing.T) {
+			got, err := selectWorkers(role, selected, raw, set)
+			if err != nil || !slices.Equal(got, workers) {
+				t.Fatal(row, got, err)
+			}
+			var mu sync.Mutex
+			steps := map[string]int{}
+			registered := 0
+			total := func() (n int) {
+				mu.Lock()
+				defer mu.Unlock()
+				for _, v := range steps {
+					n += v
+				}
+				return n
+			}
+			var plans []plan
+			for _, name := range selected {
+				work := slices.Contains(got, name)
+				plans = append(plans, plan{name, func(context.Context) (instance, error) {
+					in := instance{resource: &stub{closed: func() {}}}
+					if work {
+						in.register = func(p *workerpool.Pool) error {
+							registered++
+							return p.Register(workerpool.Task{ID: name, Step: func(context.Context) workerpool.Result {
+								mu.Lock()
+								steps[name]++
+								mu.Unlock()
+								return workerpool.Result{}
+							}})
+						}
+					}
+					return in, nil
+				}})
+			}
+			h, err := open(t.Context(), config{plans: plans, limits: workerpool.DefaultLimits()})
+			if err != nil {
+				t.Fatal(row, err)
+			}
+			time.Sleep(time.Hour)
+			if registered != len(got) || total() != 0 {
+				t.Fatalf("%v: %d registered, %d steps before the pool starts", row, registered, total())
+			}
+			if h.pool == nil {
+				if len(got) != 0 {
+					t.Fatal(row, "missing pool")
+				}
+				if err := h.close(); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			done := make(chan error, 1)
+			go func() { done <- h.pool.Run(t.Context()) }()
+			<-h.pool.Started()
+			synctest.Wait()
+			time.Sleep(time.Hour)
+			if total() != len(got) {
+				t.Fatalf("%v: %d steps, want one per selected Worker", row, total())
+			}
+			for _, name := range got {
+				if steps[name] != 1 || h.pool.Wake(name) != nil {
+					t.Fatalf("%v: %s ran %d times", row, name, steps[name])
+				}
+			}
+			synctest.Wait()
+			if total() != 2*len(got) {
+				t.Fatalf("%v: wakes ran %d steps", row, total())
+			}
+			h.pool.Quiesce()
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(time.Hour)
+			for _, name := range got {
+				if !errors.Is(h.pool.Wake(name), workerpool.ErrStopped) {
+					t.Fatalf("%v: admission after join", row)
+				}
+			}
+			synctest.Wait()
+			if total() != 2*len(got) {
+				t.Fatalf("%v: work after join", row)
+			}
+			if err := h.close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 // The host reads worker settings only through selectWorkers and the public
 // hosting packages. Product parsing, timers and queues stay in the products.
 func TestProductionImports(t *testing.T) {
