@@ -121,6 +121,8 @@ done
 test_run='^TestCombined$'
 if [[ ${CARABINER_TEST_CASE:-} = searchlight-host ]]; then
   test_run='^TestCombined$/^searchlight-host$'
+elif [[ ${CARABINER_TEST_CASE:-} = flashlight-handoff && $kind = shared ]]; then
+  test_run='^TestFlashlightHandoff$'
 elif [[ -n ${CARABINER_TEST_CASE:-} ]]; then
   echo "Unknown CARABINER_TEST_CASE" >&2
   exit 1
@@ -128,8 +130,14 @@ fi
 docker run --rm --name "$name-check" --network "$name" --read-only --tmpfs /tmp --env "RUN_MODE=$kind" \
   --volume "$work/client:/test:ro" --volume "$work/tools:/tools:ro" \
   --volume "$clients:/clients:ro" --user 65532:65532 --entrypoint /tools/check node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 -test.v -test.timeout=300s -test.run="$test_run" | tee "$work/result"
-grep -q '^--- PASS: TestCombined ' "$work/result"
-if [[ ${CARABINER_TEST_CASE:-} = searchlight-host ]]; then
+if [[ ${CARABINER_TEST_CASE:-} = flashlight-handoff ]]; then
+  grep -q '^--- PASS: TestFlashlightHandoff ' "$work/result"
+else
+  grep -q '^--- PASS: TestCombined ' "$work/result"
+fi
+if [[ ${CARABINER_TEST_CASE:-} = flashlight-handoff ]]; then
+  :
+elif [[ ${CARABINER_TEST_CASE:-} = searchlight-host ]]; then
   grep -Fq -- '--- PASS: TestCombined/searchlight-host (' "$work/result"
 elif [[ "$kind" = both ]]; then
   for caseName in standalone shared switch-back; do grep -Fq -- "--- PASS: TestCombined/$caseName (" "$work/result"; done

@@ -119,6 +119,8 @@ The Flashlight owner reports that Hitch v0.24.0 HA-04 retains a static lease aft
 
 The owner confirmed that the 12-second assertion fell inside the retained static lease. A corrected isolated fixture asserts the same owner, epoch, lease, generation, incarnation and cursor plus Count 0 before the inspected deadline, then asserts same-process Count 1, new owner, increased epoch and advanced cursor afterward. Its post-deadline window is the owner's 10-second maximum retry backoff plus two five-second fixture operation budgets; it is not a product latency promise. This fixture passed: test SHA-256 `459f0cf8b5b14572bb42857f9989910596934b2941e4da1073468734c061fe04`, log `a581bdce3c0d59a6affaae7847bbd79653ca09acbcb9d6155f64c98edc0e6a22`. The original failures remain recorded; repeat with the released modules.
 
+The corrected fixture is also retained as `integration/flashlight_handoff_test.go`, selected with `CARABINER_TEST_CASE=flashlight-handoff bash integration/run.sh shared`. Against the uninstrumented `bb263d55` candidate binary it passed; log SHA-256 `a824b46fdc9b8f957b40d2001851c2cd644f25c8b2fb92f9cbffb64f4affa376`. It also passed against the current baseline Flashlight modules, log `f13010bff8950a44e63a2a3d6c34d9a191e6749185fcb45ba2124a7c602a737b`: this confirms the static lease behavior is not a red/green test for the worker migration and does not prove selection or zero work. The separate inventory and serve-no-work regressions remain red.
+
 ## Red by design
 
 | Check | Reason |
