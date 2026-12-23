@@ -28,7 +28,7 @@ func TestSharedBudget(t *testing.T) {
 					cost := []workerpool.Cost{{Workers: 1}, {Streams: 1}, {Controls: 1}}[i]
 					cost.Bytes = 1024
 					c.plans = append(c.plans, plan{product, func(context.Context) (instance, error) {
-						return instance{resource: &stub{closed: func() {}}, register: func(pool *workerpool.Pool) error {
+						return instance{resource: &stub{closed: func() {}}, register: func(pool *workerpool.Pool, _ int) error {
 							for j := range count {
 								for k := range 4 {
 									name := fmt.Sprintf("n%d", j)

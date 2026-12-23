@@ -52,7 +52,7 @@ func TestListenerFailureDuringQuiesce(t *testing.T) {
 		tls: &tls.Config{Certificates: []tls.Certificate{{}}, MinVersion: tls.VersionTLS13},
 		plans: []plan{{product: "whistle", open: func(context.Context) (instance, error) {
 			return instance{resource: service, rpc: service,
-				register: func(p *workerpool.Pool) error {
+				register: func(p *workerpool.Pool, _ int) error {
 					l.sealed = p.Quiescing()
 					return p.Register(workerpool.Task{ID: "job", Step: func(context.Context) workerpool.Result { return workerpool.Result{} }})
 				},

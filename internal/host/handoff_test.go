@@ -86,7 +86,7 @@ func TestJoinedHandoff(t *testing.T) {
 					if kind != "worker" {
 						in.rpc = s
 					}
-					in.register = func(pool *workerpool.Pool) error {
+					in.register = func(pool *workerpool.Pool, _ int) error {
 						p = pool
 						return pool.Register(workerpool.Task{ID: "task", Step: func(ctx context.Context) workerpool.Result {
 							defer func() { finished = true }()

@@ -32,7 +32,7 @@ type service interface {
 	Ready(context.Context) bool
 	Drain()
 }
-type registration func(*workerpool.Pool) error
+type registration func(*workerpool.Pool, int) error
 type instance struct {
 	resource closer
 	rpc      service
@@ -301,7 +301,9 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 				if e != nil {
 					return instance{}, e
 				}
-				return instance{resource: r, register: r.RegisterWorkers, handoff: r.ReleaseAssignments}, nil
+				return instance{resource: r, register: func(p *workerpool.Pool, _ int) error {
+					return r.RegisterWorkers(p)
+				}, handoff: r.ReleaseAssignments}, nil
 			})
 		}
 	case "flashlight":
@@ -334,7 +336,9 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 				if e != nil {
 					return instance{}, e
 				}
-				return instance{resource: r, register: r.RegisterWorkers}, nil
+				return instance{resource: r, register: func(p *workerpool.Pool, _ int) error {
+					return r.RegisterWorkers(p)
+				}}, nil
 			})
 		}
 	}
@@ -346,7 +350,7 @@ func configure(product string, serve, work bool, read lookup, add register) erro
 type whistleRuntime interface {
 	service
 	StorageReady(context.Context) bool
-	RegisterWorkers(*workerpool.Pool) error
+	RegisterWorkers(*workerpool.Pool, int) error
 	ReleaseAssignments(context.Context) error
 }
 

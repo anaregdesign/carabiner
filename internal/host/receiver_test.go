@@ -17,13 +17,15 @@ type receiverRuntime struct {
 	bytes     int64
 	duplicate bool
 	calls     int
+	workers   int
 	run       func(context.Context) workerpool.Result
 }
 
 func (r *receiverRuntime) StorageReady(context.Context) bool        { return true }
 func (r *receiverRuntime) ReleaseAssignments(context.Context) error { return nil }
-func (r *receiverRuntime) RegisterWorkers(p *workerpool.Pool) error {
+func (r *receiverRuntime) RegisterWorkers(p *workerpool.Pool, workers int) error {
 	r.calls++
+	r.workers = workers
 	task := workerpool.Task{ID: "whistle/receiver", Path: []string{"whistle", "receiver"}, Step: r.run, Cost: workerpool.Cost{Receivers: 1, Bytes: r.bytes}}
 	if err := p.Register(task); err != nil {
 		return err
@@ -49,7 +51,7 @@ func receiverConfig(r *receiverRuntime, mode string, other, budget int64, revers
 			return whistleInstance(r, mode != "worker", mode != "serve"), nil
 		}},
 		{"searchlight", func(context.Context) (instance, error) {
-			return instance{resource: &stub{closed: func() {}}, register: func(p *workerpool.Pool) error {
+			return instance{resource: &stub{closed: func() {}}, register: func(p *workerpool.Pool, _ int) error {
 				return p.Register(workerpool.Task{ID: "searchlight/update", Path: []string{"searchlight"}, Cost: workerpool.Cost{Workers: 1, Bytes: other}, Step: step})
 			}}, nil
 		}},
@@ -61,6 +63,35 @@ func receiverConfig(r *receiverRuntime, mode string, other, budget int64, revers
 		plans[0], plans[1] = plans[1], plans[0]
 	}
 	return config{limits: limits, plans: plans}
+}
+
+func TestWhistleWorkersForwarded(t *testing.T) {
+	for _, mode := range []string{"serve", "worker", "all"} {
+		for _, workers := range []int{1, 2, 7} {
+			t.Run(fmt.Sprintf("%s/%d", mode, workers), func(t *testing.T) {
+				r := &receiverRuntime{stub: &stub{prefix: "/whistle/", closed: func() {}}, bytes: 1, run: noopStep}
+				limits := workerpool.DefaultLimits()
+				limits.Workers = workers
+				c := config{limits: limits, plans: []plan{{"whistle", func(context.Context) (instance, error) {
+					return whistleInstance(r, mode != "worker", mode != "serve"), nil
+				}}}}
+				h, err := open(t.Context(), c)
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantCalls, wantWorkers := 1, workers
+				if mode == "serve" {
+					wantCalls, wantWorkers = 0, 0
+				}
+				if r.calls != wantCalls || r.workers != wantWorkers {
+					t.Fatalf("calls=%d workers=%d; want %d, %d", r.calls, r.workers, wantCalls, wantWorkers)
+				}
+				if err := h.close(); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
 }
 
 func TestReceiverOracle(t *testing.T) {
@@ -95,8 +126,8 @@ func TestReceiverOracle(t *testing.T) {
 						hooks++
 					}
 				}
-				if r.calls != receivers || hooks != receivers || (h.pool == nil) != (mode == "serve") {
-					t.Fatalf("case %s: calls %d", rows.Text(), r.calls)
+				if r.calls != receivers || hooks != receivers || (h.pool == nil) != (mode == "serve") || r.workers != receivers*c.limits.Workers {
+					t.Fatalf("case %s: calls %d, workers %d", rows.Text(), r.calls, r.workers)
 				}
 				if err := h.close(); err != nil {
 					t.Fatal(err)

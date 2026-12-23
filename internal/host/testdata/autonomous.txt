@@ -21,8 +21,8 @@ module searchlight/sdks/go/direct v0.9.0
 module searchlight/server v0.10.1
 module whistle/pb v0.7.0
 module whistle/sdks/go v0.11.0
-module whistle/sdks/go/direct v0.14.0
-module whistle/server v0.16.0
+module whistle/sdks/go/direct v0.15.0
+module whistle/server v0.17.0
 flashlight/sdks/go changes.go ChangeStream.frame time.AfterFunc 1 request client handshake deadline of one caller Watch
 flashlight/sdks/go transaction.go waitTransactionRetry time.NewTimer 1 request retry wait inside one caller transaction
 flashlight/sdks/go/direct admission.go admission.handler context.AfterFunc 1 request links one RPC to the runtime lifetime

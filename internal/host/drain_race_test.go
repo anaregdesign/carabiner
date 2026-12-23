@@ -185,7 +185,7 @@ func TestListenerCloseErrorJoinsAndCloses(t *testing.T) {
 	cfg := config{grace: 3 * time.Second, limits: workerpool.DefaultLimits(), tls: &tls.Config{Certificates: []tls.Certificate{{}}, MinVersion: tls.VersionTLS13},
 		plans: []plan{{product: "whistle", open: func(context.Context) (instance, error) {
 			return instance{resource: s, rpc: s,
-				register: func(pool *workerpool.Pool) error {
+				register: func(pool *workerpool.Pool, _ int) error {
 					return pool.Register(workerpool.Task{ID: "job", Step: func(context.Context) workerpool.Result {
 						close(l.started)
 						<-pool.Quiescing()

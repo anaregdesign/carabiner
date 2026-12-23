@@ -81,7 +81,7 @@ func TestWorkerSelection(t *testing.T) {
 			plans = append(plans, plan{name, func(context.Context) (instance, error) {
 				in := instance{resource: &stub{closed: func() {}}}
 				if work {
-					in.register = func(p *workerpool.Pool) error {
+					in.register = func(p *workerpool.Pool, _ int) error {
 						return p.Register(workerpool.Task{ID: name, Step: noopStep})
 					}
 				}
@@ -140,7 +140,7 @@ func TestNoWorkOutsideSelection(t *testing.T) {
 				plans = append(plans, plan{name, func(context.Context) (instance, error) {
 					in := instance{resource: &stub{closed: func() {}}}
 					if work {
-						in.register = func(p *workerpool.Pool) error {
+						in.register = func(p *workerpool.Pool, _ int) error {
 							registered++
 							return p.Register(workerpool.Task{ID: name, Step: func(context.Context) workerpool.Result {
 								mu.Lock()
@@ -251,7 +251,7 @@ func TestMetricsBeforeRegistration(t *testing.T) {
 		var mu sync.Mutex
 		var events []string
 		r := recording{&stub{prefix: "/whistle/", closed: func() {}}, &mu, &events}
-		in := instance{resource: r, register: func(p *workerpool.Pool) error {
+		in := instance{resource: r, register: func(p *workerpool.Pool, _ int) error {
 			r.note("register")
 			return p.Register(workerpool.Task{ID: "work", Step: noopStep})
 		}}
@@ -284,7 +284,7 @@ func TestMetricsBeforeRegistration(t *testing.T) {
 // carry synthetic costs.
 func product(name string, receiver bool, bytes, ordinary int64, namespaces int) plan {
 	return plan{name, func(context.Context) (instance, error) {
-		return instance{resource: &stub{closed: func() {}}, register: func(p *workerpool.Pool) error {
+		return instance{resource: &stub{closed: func() {}}, register: func(p *workerpool.Pool, _ int) error {
 			if receiver {
 				if err := p.Register(workerpool.Task{ID: name + "/receiver", Path: []string{name}, Cost: workerpool.Cost{Receivers: 1, Bytes: bytes}, Step: noopStep}); err != nil {
 					return err
@@ -391,7 +391,7 @@ func TestConcurrentCapacity(t *testing.T) {
 			first, second := reader("receiver-a"), reader("receiver-b")
 			second.Cost.Bytes = b
 			c := config{limits: limits, plans: []plan{{"whistle", func(context.Context) (instance, error) {
-				return instance{resource: &stub{closed: func() {}}, register: func(p *workerpool.Pool) error {
+				return instance{resource: &stub{closed: func() {}}, register: func(p *workerpool.Pool, _ int) error {
 					pool = p
 					for _, task := range []workerpool.Task{first, second,
 						{ID: "push", Path: []string{"push"}, Cost: workerpool.Cost{Workers: 1, Bytes: push}, Step: func(context.Context) workerpool.Result {
@@ -460,7 +460,7 @@ func TestOneWorkerIdleReaders(t *testing.T) {
 		wait := func(context.Context) workerpool.Result { <-pool.Quiescing(); return workerpool.Result{} }
 		limits := workerpool.Limits{Workers: 1, Receivers: 1, Streams: 1, Controls: 1, Queue: 4, Registrations: 8, Bytes: 16 * mib}
 		h, err := open(t.Context(), config{limits: limits, plans: []plan{{"whistle", func(context.Context) (instance, error) {
-			return instance{resource: &stub{closed: func() {}}, register: func(p *workerpool.Pool) error {
+			return instance{resource: &stub{closed: func() {}}, register: func(p *workerpool.Pool, _ int) error {
 				pool = p
 				for _, task := range []workerpool.Task{
 					{ID: "receiver", Cost: workerpool.Cost{Receivers: 1, Bytes: 4 * mib}, Step: wait},
@@ -587,7 +587,7 @@ func TestFailuresAndForeground(t *testing.T) {
 		limits := workerpool.Limits{Workers: 1, Receivers: 0, Streams: 1, Controls: 1, Queue: 4, Registrations: 8, Bytes: mib}
 		h, err := open(t.Context(), config{limits: limits, timeout: time.Second, plans: []plan{{"test", func(context.Context) (instance, error) {
 			s := &stub{prefix: "/s/", closed: func() {}}
-			return instance{resource: s, rpc: s, check: s.Ready, register: func(p *workerpool.Pool) error {
+			return instance{resource: s, rpc: s, check: s.Ready, register: func(p *workerpool.Pool, _ int) error {
 				for _, task := range []workerpool.Task{
 					{ID: "flaky", Step: func(context.Context) workerpool.Result {
 						mu.Lock()

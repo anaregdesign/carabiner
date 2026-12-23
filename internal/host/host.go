@@ -78,7 +78,7 @@ func open(ctx context.Context, c config) (*host, error) {
 				}
 			}
 			start = time.Now()
-			err := in.register(h.pool)
+			err := in.register(h.pool, c.limits.Workers)
 			phase(start, p.product, "register", err)
 			if err != nil {
 				return nil, errors.Join(fmt.Errorf("register %s: %w", p.product, err), h.close())

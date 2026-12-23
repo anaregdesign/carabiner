@@ -16,7 +16,7 @@ require (
 	github.com/anaregdesign/searchlight/server v0.10.1
 	github.com/anaregdesign/whistle/pb v0.7.0
 	github.com/anaregdesign/whistle/sdks/go v0.11.0
-	github.com/anaregdesign/whistle/server v0.16.0
+	github.com/anaregdesign/whistle/server v0.17.0
 	google.golang.org/protobuf v1.36.12
 )
 
@@ -24,7 +24,7 @@ require (
 	cloud.google.com/go/auth v0.24.8 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	github.com/anaregdesign/hitch/pb v0.17.0 // indirect
-	github.com/anaregdesign/whistle/sdks/go/direct v0.14.0 // indirect
+	github.com/anaregdesign/whistle/sdks/go/direct v0.15.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect

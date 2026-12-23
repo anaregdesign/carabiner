@@ -56,7 +56,7 @@ func TestCombinedBudget(t *testing.T) {
 			for _, i := range order {
 				c.plans = append(c.plans, plan{product: products[i], open: func(context.Context) (instance, error) {
 					opened++
-					return instance{resource: &stub{closed: func() { closed++ }}, register: func(pool *workerpool.Pool) error {
+					return instance{resource: &stub{closed: func() { closed++ }}, register: func(pool *workerpool.Pool, _ int) error {
 						return pool.Register(workerpool.Task{ID: products[i], Cost: costs[i], Step: noopStep})
 					}}, nil
 				}})

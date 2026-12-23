@@ -137,7 +137,7 @@ func TestSupervision(t *testing.T) {
 			mk := p.open
 			p.open = func(ctx context.Context) (instance, error) {
 				in, err := mk(ctx)
-				in.register = func(pool *workerpool.Pool) error {
+				in.register = func(pool *workerpool.Pool, _ int) error {
 					return pool.Register(workerpool.Task{ID: "job", Step: func(ctx context.Context) workerpool.Result {
 						defer close(joined)
 						if tc == "error" {
@@ -272,7 +272,7 @@ func TestPoolOwnershipAndReadiness(t *testing.T) {
 		mk := s.open
 		s.open = func(ctx context.Context) (instance, error) {
 			in, err := mk(ctx)
-			in.register = func(p *workerpool.Pool) error {
+			in.register = func(p *workerpool.Pool, _ int) error {
 				if pool != nil && pool != p {
 					t.Fatal("separate pools")
 				}
