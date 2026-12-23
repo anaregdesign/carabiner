@@ -29,6 +29,7 @@ Code revision: `587d1a1` on `piroyoung-carabiner-worker-integration`.
 | Chart | `helm lint --strict`, `deploy/helm/check.py`, `deploy/helm/check_flint.py` | pass, 24 Lean/Helm cases, 12 Searchlight mode cases, 13 rejections, 4 mutations |
 | kind smoke | `CARABINER_SMOKE_MODE=polling`, `events`, `disabled bash deploy/helm/kind-smoke.sh` | pass for each mode with the v0.7.0 digest. This is not evidence for the new runtime |
 | Nine Stores | `CARABINER_TEST_SUBNET=10.222.171.0/24 bash scripts/scale-host.sh` | pass. `CARABINER_MEASURE=1` has not been run |
+| Real-binary roles | `integration/run.sh shared`, cases `roles-rejected` and `roles-accepted` | pass. 205 rejected Lean rows plus a worker listener rejection exit before any product opens. 7 accepted rows start for real and open and register only the selected products. A role with no selected work registers nothing |
 | Events policy | `integration/run.sh shared`, case `events-policy` | pass. The initializer returns `permission_denied` and the host fails during open without binding |
 
 ## Red by design

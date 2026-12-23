@@ -440,7 +440,8 @@ func TestCombined(t *testing.T) {
 			t.FailNow()
 		}
 	}
-	if !t.Run("events-policy", eventsRequirePolicy) || !t.Run("serve-no-work", serveRunsNoWork) {
+	if !t.Run("roles-rejected", rejectedRoles) || !t.Run("roles-accepted", acceptedRoles) ||
+		!t.Run("events-policy", eventsRequirePolicy) || !t.Run("serve-no-work", serveRunsNoWork) {
 		t.FailNow()
 	}
 	var offset uint64

@@ -98,7 +98,8 @@ cat > "$work/client/policy.json" <<'POLICY'
  {"keyspace":"flashlight.flint","id":"changes","partitions":1,"publishers":["flashlight-fixture"],"groups":{"flashlight-projections":["flashlight-fixture"],"external":["flashlight-fixture"]},"retention_bytes":1048576,"retain_until_ack":true}
 ]
 POLICY
-chmod 644 "$work/client/cursor" "$work/client/policy.json"
+cp ../internal/host/testdata/roles.txt "$work/client/roles.txt"
+chmod 644 "$work/client/cursor" "$work/client/policy.json" "$work/client/roles.txt"
 incarnation=$(openssl rand -hex 16)
 echo "Starting isolated 3-Store fixture $name with $kind"
 docker network create --internal --subnet "${CHECK_SUBNET:-10.222.163.0/28}" "$name" >/dev/null
