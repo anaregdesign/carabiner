@@ -1,10 +1,10 @@
 # Evidence for Issue 23 (interim)
 
-[Issue 23](https://github.com/anaregdesign/carabiner/issues/23) is **open**. This record states what ran at each revision. The runtime is integrated on main against released modules, and Carabiner v0.8.0 is publicly verified. Compatible Chart publication, published-package lifecycle checks and downstream public-image repetition remain release gates. Historical sections retain earlier failures rather than erasing them.
+[Issue 23](https://github.com/anaregdesign/carabiner/issues/23) remains **open** because the required Flint Issue-linked PR/main integration is not yet authorized or completed. Carabiner runtime and Chart integration, publication, anonymous package checks, actual published-package lifecycle and bounded downstream public-image qualification are complete. This is not completion of the whole DAG. Historical sections retain earlier failures rather than erasing them.
 
 Toolchains: Go 1.26.11 (`GOTOOLCHAIN=go1.26.11 GOWORK=off`), Lean 4.36.0, Camp v0.4.0, Helm 4.2.3, kind 0.33.0. Baseline: main `2d202dfad6541c4704fad5906f777235d8ba618f` (v0.7.0 code, chart 0.3.0). Current product modules: flashlight server v0.23.0 and direct v0.19.0, whistle server v0.17.0 and direct v0.15.0, searchlight server v0.10.2 and direct v0.9.1, hitch sdk v0.18.0. There are no module replacements.
 
-Runtime integration through `5814e364cd7b682cf870660d8d1b96fbcf40ded1` is on main. Earlier revision-specific observations and isolated instrumented builds remain separately identified.
+Runtime integration through `5814e364cd7b682cf870660d8d1b96fbcf40ded1` and Chart integration `2bbac702712178ca00c06ed45bedd69bc68f8d94` are on main. Earlier revision-specific observations and isolated instrumented builds remain separately identified.
 
 ## Status by stage
 
@@ -12,10 +12,10 @@ At local revision `3f57ac44e0764b07a969964c8e0f5809474b4ff9`, `GOTOOLCHAIN=go1.2
 
 | Stage | State |
 | --- | --- |
-| Locally implemented | CAR-WORK-04 chart modes, CAR-WORK-01/05 host role matrix, capacity tests and Lean model |
-| Integrated | All three products' released hosting APIs are pinned; Flashlight Workers integration is `6e72b3cfe678202edb6441939d05260ba7be4e2e` |
-| Released | Upstream modules and Carabiner v0.8.0 are published; Chart 0.4.0 remains pending |
-| Publicly verified | Anonymous Carabiner manifest and both architecture labels; full acceptance with the public arm64 executable |
+| Implemented | CAR-WORK-01 through CAR-WORK-05 host, chart, comparison and bounded acceptance changes |
+| Integrated | Carabiner runtime and compatible Chart are on main with green exact-source CI; downstream Flint main integration remains blocked |
+| Released | Upstream modules, Carabiner v0.8.0 and independently versioned Chart 0.4.0/appVersion 0.8.0 |
+| Publicly verified | Anonymous manifest and both architecture labels; public arm64 executable acceptance; anonymous release/Helm delivery and downloaded-package lifecycle; attributed Flint public-image qualification |
 
 ## Integrated and publicly verified runtime release
 
@@ -33,7 +33,46 @@ An anonymous registry request returned the index whose exact byte hash and Docke
 
 The actual executable extracted from the public arm64 child has SHA-256 `784c36c95ee996836bcd82fe5321f59979aa487bf0f6bf760a3d1593d0c90ebd`. With that executable, the complete `integration/run.sh both` repeated standalone/shared/switch-back, event policy, serve-no-work, publisher acceptance and rejections, all twelve actual roster cases and managed three-Receiver acceptance. It passed without skips and cleaned its isolated fixture. Log `public-image-integration-both.log` has SHA-256 `4dfdc06340812da558bf5eceb527d1f7f3fea15be633729f0c5bdb8ab4d7ec5b`. This is executable evidence, not merely a successful image upload.
 
-The compatible Chart candidate is independently versioned **0.4.0**, with appVersion **0.8.0** and the immutable digest above. Its initializer pins are genuine Searchlight v0.10.2 and Flashlight v0.23.0 releases. Generic workers remain Whistle plus optional Searchlight; the Flint profile explicitly adds Flashlight TTL with plural Namespaces and existing coordinator credentials. Serve-only host mode still selects none. Six Lean-generated profile rows match actual Helm renders; two negative controls reject a changed TTL workload or omitted Flashlight selection. These are configuration comparisons, not a proof of arbitrary running cluster behavior.
+The compatible Chart is independently versioned **0.4.0**, with appVersion **0.8.0** and the immutable digest above. Its initializer pins are genuine Searchlight v0.10.2 and Flashlight v0.23.0 releases. Generic workers remain Whistle plus optional Searchlight; the Flint profile explicitly adds Flashlight TTL with plural Namespaces and existing coordinator credentials. Serve-only host mode still selects none. Six Lean-generated profile rows match actual Helm renders; two negative controls reject a changed TTL workload or omitted Flashlight selection. These are configuration comparisons, not a proof of arbitrary running cluster behavior.
+
+## Public Chart qualification
+
+[Chart 0.4.0](https://github.com/anaregdesign/carabiner/releases/tag/chart/v0.4.0) is tagged at `2bbac702712178ca00c06ed45bedd69bc68f8d94`, after its [exact main CI](https://github.com/anaregdesign/carabiner/actions/runs/51365627847) succeeded in all five jobs. The runtime remains the independently released v0.8.0 revision; no new runtime image was invented for chart or documentation changes.
+
+| Published object | Value |
+| --- | --- |
+| Archive | [carabiner-0.4.0.tgz](https://github.com/anaregdesign/carabiner/releases/download/chart/v0.4.0/carabiner-0.4.0.tgz) |
+| Archive SHA-256 | `24b8ea71d039d4e6b218dae03b5bb5d6f3b82f19b26aee744796fc91d78d5683` |
+| Checksum file | [SHA256SUMS](https://github.com/anaregdesign/carabiner/releases/download/chart/v0.4.0/SHA256SUMS) |
+| Public index | https://anaregdesign.github.io/carabiner/charts/index.yaml |
+| Pages revision | `a8e415c28b859cdaf874cd8430d50759b2d97510` |
+| Observed index SHA-256 | `bf53fd9b4cb1cf97cb16b46f89f0270a7ead1dc5e8ccaf4e03d281c3a5632d47` |
+
+Both release assets were downloaded without authentication and the checksum verified. The downloaded archive is byte-identical to the package qualified before publication. The existing legacy Pages mechanism was reused: a normal nonforce update changed **only** `charts/index.yaml`, preserving the rest of the website tree. All fields of the 0.3.0/0.2.0/0.1.0 entries were compared and retained. The actual Pages build reported `built` at the revision above, and an anonymous request returned the exact new index.
+
+With isolated Helm configuration, data and cache directories, `helm repo add carabiner https://anaregdesign.github.io/carabiner/charts`, `helm repo update carabiner`, `helm search repo carabiner/carabiner --versions` and `helm pull carabiner/carabiner --version 0.4.0` passed. The repository lists all four versions and the pulled archive matches the release checksum and qualified package.
+
+Strict Helm lint passed. Both source and packaged checkers passed: 24 Lean/Helm decisions, 12 Searchlight mode cases, six worker profiles, 13 generic rejections/four mutations, and 13 Flint renders/nine rejections/two worker mutations. `scripts/verify.sh` passed with 78 terms, 878 spellings, 2508 occurrences, all 16 glossary rules and **295 checked theorem declarations in two modules**. The first public-check attempt supplied an invalid `--chart` option and stopped before kind; help confirmed that both checkers take the archive as a positional argument. The corrected invocations passed without changing code or assertions.
+
+The prepublication package passed polling, events and disabled kind lifecycles against the final immutable image and released initializer pins. Polling first installed the actual previously published 0.3.0 archive, retired its initialization in revision 2, upgraded to 0.4.0, rolled back **only to that initialized revision**, and upgraded again. The fixture compared actual image and complete environment settings, account UID and exact claims, read the data in both directions, exercised replacement and voter loss, then uninstalled/reopened the retained disks without initialization. Events and disabled used fresh isolated registrations; no live Topic policy was migrated.
+
+The **Helm-repository-pulled public archive** then repeated that full polling cross-version lifecycle successfully, not merely a render or `helm --dry-run`. Its target image was asserted equal to the public immutable digest above. The final read printed `PASS read smoke001`, and the four-node fixture was deleted. Public events/disabled repetition was not separately performed; those modes ran on the byte-identical qualified archive and in exact-main CI.
+
+| Lifecycle log | SHA-256 |
+| --- | --- |
+| Qualified polling, public 0.3.0 to 0.4.0 and rollback | `ead26fa7d395f88dc6ad2483456d196109dc8e8b266a7cfc5d60330c5a13818f` |
+| Qualified events | `a54fb4933ab63856443dff4bc6801f55e60de1c7fe05080de11ded3ca44a776e` |
+| Qualified disabled | `eedd503ec09ba768bce03d2b70c7458b195b8c28e4e7568d1d02ff9c82213d1f` |
+| Public Helm-pulled polling lifecycle | `2e4d91d754cab87c1bc5c58ba09ef2820be9f58b8172fb9ef22f816b98af6362` |
+
+### Guarantee boundaries at handoff
+
+| Classification | Evidence and limit |
+| --- | --- |
+| Proven | Audited Lean Host/Chart selection, capacity, lifecycle, readiness and deployment predicates, including the independent generated worker profiles. No claim that these abstract models prove Go, Kubernetes or network equivalence. |
+| Tested | Cumulative L0-L4 positive/negative, byte/slot/deadline, lifecycle, generated differential and bounded failure/recovery cases described here; exact main CI, immutable image metadata, public arm64 execution, real chart upgrade/rollback/reuse and attributed downstream public-image fixtures. |
+| Assumed | Trusted fixed toolchains, container/package delivery, configured PKI and Store authority, and the published external contracts. Static lease expiry uses authoritative Store time; bounded observed progress is not a wall-clock equality SLA. |
+| Unverified / unmet | Required Flint PR/main integration is not authorized or complete. Public amd64 image metadata was checked but that exact child was not independently executed; amd64 CI rebuilt and exercised the same runtime source. Retained/live production deployment, arbitrary fault schedules and a general latency/recovery SLA are not claimed. |
 
 ## Released-module qualification
 
@@ -76,11 +115,24 @@ During that settled sample each worker made ten raw Store BatchGet requests, ten
 
 Log `released-observation/transport-settled.log` SHA-256 `e3e2cbf731be220b3dba8c1e1ad359b50b8da8ea8ab884c770a710bfe565dac6`; classified results `add7a46f7e0d4dc0d3c68681167ae6a26ea92f8f7f7c0b9fa6c3ec43abcf5646`. The earlier pre-settlement sample is retained separately and is not called a settled idle sample.
 
-### Downstream candidate and remaining release boundary
+### Downstream qualification and remaining integration boundary
 
-The coordinator reports Flint commit `1646e9b0ff86d68a286fac1a0d530b2a835956d0` passed both isolated TTL and full Compose smoke without skips using local `carabiner-issue23:6e72b3c`, image ID `sha256:2ac796d0ed07ba55bb82d78f2564af3b61b9343e4492bd8730d309eced18a9ac`, and the released v0.23.0 initializer digest above. The Dockerfile fixes Go and disables VCS stamping; later fixture/spec changes do not change its copied runtime inputs. This is owning downstream evidence for an arm64 local candidate, not a public image or a multiarch Carabiner release.
+The earlier candidate qualification at Flint `1646e9b0ff86d68a286fac1a0d530b2a835956d0` passed both isolated TTL and full Compose smoke without skips using local `carabiner-issue23:6e72b3c`, image ID `sha256:2ac796d0ed07ba55bb82d78f2564af3b61b9343e4492bd8730d309eced18a9ac`, and the released v0.23.0 initializer digest above. It was not public-image evidence.
 
-**L0–L4 scope:** ordinary positive/negative runtime cases, exact byte/slot/deadline boundaries, lifecycle/selection invariants, generated Lean-vs-Go/Helm comparisons, and the bounded failure/recovery/lease observations above have executable evidence. Lean proves its abstract predicates, not Go/network equivalence. Product-owned failure and ACK boundary fixtures retain the separate source and assumptions described below. Runtime main CI and public image verification are complete. Chart publication, published-package lifecycle and public-image Flint repetition remain pending; do not close the Issue before those gates complete.
+The owning Flint session subsequently repeated both required commands against the **actual public immutable Carabiner image** at final clean Flint `4522051d5ca249b75b5d230fa9c4815319f9b95c`. Its pin/TTL-default code is `0c00359450d1c87fd22c9770e313f1552037103e`; the final change is documentation only. The coordinator independently read both complete successful logs, the record and identity/cleanup receipt, and checked the portable archive hash. This is attributed downstream evidence, not execution by this Carabiner session.
+
+```sh
+GOTOOLCHAIN=go1.26.11 GOWORK=off HITCH_FIXTURE_SUBNET=10.245.105.0/24 FLINT_TEST_INIT_IMAGE=ghcr.io/anaregdesign/flashlight@sha256:335a1ec1c83dbfe0dd41b6916423456eaf46fa446f61dc7ea0bfb3b53349485b FLINT_TEST_CARABINER_IMAGE=ghcr.io/anaregdesign/carabiner@sha256:3662552241547b1e760cc57e517773d18ba5e7689c2853d0a8828e48925957cb FLINT_TEST_CARABINER_TTL_WORKER=true FLINT_TEST_OTHER_NAMESPACE=preview scripts/flashlight-test.sh
+GOTOOLCHAIN=go1.26.11 GOWORK=off HITCH_FIXTURE_SUBNET=10.245.106.0/24 FLINT_TEST_INIT_IMAGE=ghcr.io/anaregdesign/flashlight@sha256:335a1ec1c83dbfe0dd41b6916423456eaf46fa446f61dc7ea0bfb3b53349485b FLINT_TEST_CARABINER_IMAGE=ghcr.io/anaregdesign/carabiner@sha256:3662552241547b1e760cc57e517773d18ba5e7689c2853d0a8828e48925957cb FLINT_TEST_CARABINER_TTL_WORKER=true FLINT_NAMESPACE=ci FLINT_TEST_SERVER_IMAGE=flint-issue23:4522051 FLINT_TEST_WORKER_IMAGE=flint-worker-issue23:4522051 scripts/flashlight-test.sh scripts/local.sh scripts/compose-smoke.sh
+```
+
+Both exited 0 without skips, using explicit released initialization, isolated fresh subnets and no initializer rerun. The public arm64 image ID was `sha256:1019a38686235243e5e095fc4e22c49bb4d65ea0048fb3de0633f903e86bdc72`, revision `5814e364cd7b682cf870660d8d1b96fbcf40ded1`. Isolation and publication survived restart; full Compose kept the expired document in serve-only mode for 31.05 seconds, and TTL cleanup was limited to eligible data. Mail, replay, partition and offline-checkpoint controls passed. Separate default-path and legacy-v0.7/TTL-false controls also passed at the code revision; these do not substitute for the two public-image runs.
+
+Owning record `flint-public-qualification-4522051.md` has SHA-256 `a1d3a7a8a9f4cfc7b6af5cad5636b8db4dfc2b0e448d8ce3e0c52122bb545b24`; archive `flint-public-evidence-4522051.tar.gz` has SHA-256 `26c9b32f214d8afe11d154fa4cf62d827c363dbab9bec0c06050dea35026e459`.
+
+**Unmet DAG gate:** Flint changes remain local, not integrated on Flint main. Its Issue-linked PR/main integration needs authorization and is owned by the coordinator. Public-image qualification is not downstream integration. Linux/amd64 execution and a retained/live production deployment were not part of this bounded downstream run. Issue 23 must remain open until the required downstream integration is completed; do not waive this gate.
+
+**L0–L4 scope:** ordinary positive/negative runtime cases, exact byte/slot/deadline boundaries, lifecycle/selection invariants, generated Lean-vs-Go/Helm comparisons, and the bounded failure/recovery/lease observations above have executable evidence. Lean proves its abstract predicates, not Go/network equivalence. Product-owned failure and ACK boundary fixtures retain the separate source and assumptions described below. Runtime and Chart main CI, public image/package verification, actual published Chart lifecycle and bounded public-image Flint qualification are complete. Required downstream Flint integration remains unmet; do not close the Issue before that gate completes.
 
 ## Whistle integration following `0bdb940`
 
